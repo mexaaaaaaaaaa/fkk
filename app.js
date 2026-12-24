@@ -90,7 +90,7 @@
       ".music-art{width:76px;height:76px;border-radius:14px;object-fit:cover;background:var(--soft-pink,#FBE7EF);display:flex;align-items:center;justify-content:center;color:var(--pink-ink,#B44A74);flex:0 0 auto}",
       ".music-art svg{width:34px;height:34px}",
       ".music-progress{height:8px;border-radius:99px;background:rgba(232,93,138,.16);overflow:hidden;margin-top:10px}",
-      ".music-progress>span{display:block;height:100%;background:linear-gradient(90deg,#F4A6C1,#E57FA6);border-radius:99px}",
+      ".music-progress>span{display:block;height:100%;background:#B94F74;border-radius:99px}",
       ".music-queue-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line,#EBDCC8)}",
       ".music-queue-main{min-width:0;flex:1}",
       ".music-queue-title{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
@@ -428,7 +428,7 @@
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
     if (!values.length) {
-      ctx.strokeStyle = "rgba(244,166,193,.35)"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#D8CDD2"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(2, h / 2); ctx.lineTo(w - 2, h / 2); ctx.stroke();
       return;
     }
@@ -446,10 +446,10 @@
       var upto = Math.max(2, Math.ceil(pts.length * t));
       ctx.beginPath();
       for (var i = 0; i < upto; i++) { if (i === 0) ctx.moveTo(X(i), Y(pts[i])); else ctx.lineTo(X(i), Y(pts[i])); }
-      ctx.strokeStyle = color || "#F4A6C1"; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.strokeStyle = color || "#B94F74"; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
       ctx.stroke();
       ctx.lineTo(X(upto - 1), h); ctx.lineTo(X(0), h); ctx.closePath();
-      ctx.fillStyle = "rgba(232,93,138,.20)"; ctx.fill();
+      ctx.fillStyle = "rgba(185,79,116,.10)"; ctx.fill();
       ctx.beginPath();
       ctx.arc(X(upto - 1), Y(pts[upto - 1]), 3.4, 0, Math.PI * 2);
       ctx.fillStyle = "#fff"; ctx.fill();
@@ -3303,49 +3303,89 @@
   }
 })();
 
-/* ===== CRAZY PREMIUM EFFECTS ===== */
-(function(){
+/* ===== Quiet motion: reveal, progress, gentle parallax, explorer ===== */
+(function () {
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var fine = matchMedia("(pointer: fine)").matches;
-  function ready(fn){ if(document.readyState!=="loading") fn(); else document.addEventListener("DOMContentLoaded",fn); }
-  ready(function(){
-    var hero=document.querySelector(".hero");
-    if(hero && !reduce){
-      var tx=.5,ty=.4,x=.5,y=.4;
-      hero.addEventListener("pointermove",function(e){var r=hero.getBoundingClientRect();tx=(e.clientX-r.left)/r.width;ty=(e.clientY-r.top)/r.height;});
-      (function loop(){x+=(tx-x)*.06;y+=(ty-y)*.06;hero.style.setProperty("--px",x.toFixed(3));hero.style.setProperty("--py",y.toFixed(3));requestAnimationFrame(loop);})();
-    }
-    if(fine && !reduce){
-      var glow=document.createElement("div");glow.className="cursor-glow";document.body.appendChild(glow);
-      addEventListener("pointermove",function(e){glow.style.left=e.clientX+"px";glow.style.top=e.clientY+"px";},{passive:true});
-      document.querySelectorAll(".btn-primary,.magnetic").forEach(function(b){
-        b.addEventListener("pointermove",function(e){var r=b.getBoundingClientRect();b.style.transform="translate("+((e.clientX-r.left-r.width/2)*.18)+"px,"+((e.clientY-r.top-r.height/2)*.28)+"px)";});
-        b.addEventListener("pointerleave",function(){b.style.transform="";});
+  function ready(fn) { if (document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  var EXPLORER = {
+    security: ["Security", "Anti-nuke, raid mode and automod that act before damage spreads.", [
+      ["!antinuke", "Configure mass-action protection"], ["!raidmode", "Lock the server during a raid"],
+      ["!panic", "Emergency lockdown"], ["!automod", "Bad words, links and spam filters"],
+      ["!captcha", "Verification challenge"], ["!scamfilter", "Scam-link protection"]]],
+    moderation: ["Moderation", "Every action logged with a case history your staff can trust.", [
+      ["!ban", "Ban with reason and case"], ["!kick", "Remove a member"],
+      ["!timeout", "Mute for a set duration"], ["!warn", "Warning with history"],
+      ["!purge", "Bulk-delete messages"], ["!slowmode", "Limit message rate"]]],
+    tickets: ["Tickets & Support", "Panels, claiming and transcripts without a separate bot.", [
+      ["!ticketclaim", "Claim an open ticket"], ["!ticketclose", "Close with transcript"],
+      ["!transcript", "Shareable HTML transcript"], ["!ticketadd", "Add a member to a ticket"],
+      ["!faq", "Instant answers"], ["!ask", "Ask the support system"]]],
+    music: ["Music", "A clean queue, soft by default, from Discord or the dashboard.", [
+      ["!play", "Play or queue a track"], ["!skip", "Next track"],
+      ["!queue", "See what is coming"], ["!nowplaying", "Current track"],
+      ["!volume", "Set volume"], ["!loop", "Loop track or queue"]]],
+    community: ["Community", "Leveling, economy and events that keep members around.", [
+      ["!rank", "Level and XP card"], ["!balance", "Coins and wallet"],
+      ["!daily", "Daily reward"], ["!gstart", "Start a giveaway"],
+      ["!poll", "Quick poll"], ["!suggest", "Suggestion board"]]]
+  };
+  ready(function () {
+    /* Command explorer tabs */
+    var panel = document.getElementById("explorerPanel");
+    var tabs = document.querySelectorAll(".explorer-tab");
+    function drawExplorer(key) {
+      var d = EXPLORER[key]; if (!d || !panel) return;
+      panel.innerHTML = "<h3>" + d[0] + "</h3><p>" + d[1] + "</p>" +
+        '<div class="explorer-cmds">' + d[2].map(function (c) {
+          return '<div class="explorer-cmd"><code>' + c[0] + "</code><span>" + c[1] + "</span></div>";
+        }).join("") + "</div>";
+      tabs.forEach(function (t) {
+        var on = t.getAttribute("data-explorer") === key;
+        t.classList.toggle("active", on);
+        t.setAttribute("aria-selected", on ? "true" : "false");
       });
-      document.querySelectorAll(".feature-card,.cmd-card").forEach(function(c){
-        c.addEventListener("pointermove",function(e){var r=c.getBoundingClientRect();c.style.setProperty("--mx",((e.clientX-r.left)/r.width*100)+"%");c.style.setProperty("--my",((e.clientY-r.top)/r.height*100)+"%");});
-      });
-      var lc=document.getElementById("liveConsole");
-      if(lc){lc.addEventListener("pointermove",function(e){var r=lc.getBoundingClientRect();var rx=((e.clientY-r.top)/r.height-.5)*-7,ry=((e.clientX-r.left)/r.width-.5)*9;lc.style.transform="perspective(900px) rotateX("+rx+"deg) rotateY("+ry+"deg)";});lc.addEventListener("pointerleave",function(){lc.style.transform="";});}
     }
-    var els=document.querySelectorAll(".section-head,.feature-card,.cmd-card,.step-card,.access-card,.free-panel,.faq-item,.final-cta");
-    els.forEach(function(el,i){el.classList.add("reveal");el.style.transitionDelay=(i%4)*70+"ms";});
-    if("IntersectionObserver" in window && !reduce){
-      var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target);}});},{threshold:.12});
-      els.forEach(function(el){io.observe(el);});
-    } else els.forEach(function(el){el.classList.add("in");});
-    /* scramble eyebrow */
-    var eye=document.querySelector(".hero .status-pill span:last-child");
-    /* animated counters when stats land */
-    var stats=document.getElementById("publicStats");
-    if(stats && !reduce){
-      new MutationObserver(function(){
-        stats.querySelectorAll(".stat-value,.stat-card strong,.stat-card b").forEach(function(n){
-          if(n.dataset.counted) return; var target=parseInt((n.textContent||"").replace(/[^0-9]/g,""),10);
-          if(!target) return; n.dataset.counted="1"; var t0=performance.now();
-          (function tick(t){var p=Math.min(1,(t-t0)/1100);n.textContent=Math.round(target*(1-Math.pow(1-p,3))).toLocaleString("en-IN");if(p<1)requestAnimationFrame(tick);})(t0);
+    tabs.forEach(function (t) {
+      t.addEventListener("click", function () { drawExplorer(t.getAttribute("data-explorer")); });
+    });
+    drawExplorer("security");
+
+    /* Scroll reveal — fade and a short rise, staggered lightly */
+    var els = document.querySelectorAll(
+      ".section-head,.module-card,.feature-card,.cmd-card,.step-card,.access-card," +
+      ".show-panel,.explorer,.compare-wrap,.free-panel,.faq-item,.final-cta,.server-card,.tool-card");
+    if (reduce || !("IntersectionObserver" in window)) {
+      els.forEach(function (el) { el.classList.add("in"); });
+    } else {
+      els.forEach(function (el, i) {
+        el.classList.add("reveal");
+        el.style.transitionDelay = (i % 4) * 60 + "ms";
+      });
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
         });
-      }).observe(stats,{childList:true,subtree:true,characterData:true});
+      }, { threshold: 0.1, rootMargin: "0px 0px -40px 0px" });
+      els.forEach(function (el) { io.observe(el); });
     }
+
+    /* Scroll progress + gentle hero parallax (max 12px) */
+    var bar = document.getElementById("scrollProgress");
+    var consoleCard = document.getElementById("liveConsole");
+    var ticking = false;
+    function onScroll() {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(function () {
+        ticking = false;
+        var doc = document.documentElement;
+        var max = doc.scrollHeight - innerHeight;
+        if (bar) bar.style.width = (max > 0 ? Math.min(100, scrollY / max * 100) : 0) + "%";
+        if (consoleCard && !reduce && scrollY < innerHeight) {
+          consoleCard.style.transform = "translateY(" + Math.min(12, scrollY * 0.03) + "px)";
+        }
+      });
+    }
+    addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
   });
 })();

@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Petalnodes — The Discord Bot, Beautifully Run</title>
 <meta name="description" content="Petalnodes is the premium Discord bot: anti-nuke security, automod, tickets, leveling, economy, music and 200+ commands in one calm console. Every feature free.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z' fill='%23F2A7C3'/%3E%3Cpath d='M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z' fill='%23F2A7C3' opacity='.72'/%3E%3Cpath d='M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z' fill='%23F2A7C3' opacity='.5'/%3E%3Cpath d='M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z' fill='%23F2A7C3' opacity='.88'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23141114'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z' fill='%23C65D82'/%3E%3Cpath d='M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z' fill='%23C65D82' opacity='.72'/%3E%3Cpath d='M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z' fill='%23C65D82' opacity='.5'/%3E%3Cpath d='M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z' fill='%23C65D82' opacity='.88'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23FFFFFF'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,560;0,9..144,640;1,9..144,480&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261224crazy1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261224minimal1">
 </head>
 <body>
 <a class="skip-link" href="#top">Skip to content</a>
-<div class="grain" aria-hidden="true"></div>
+<div class="scroll-progress" aria-hidden="true"><span id="scrollProgress"></span></div>
 
 <div id="publicView">
   <header class="site-nav">
     <div class="nav-inner">
       <a class="brand" href="#top" aria-label="Petalnodes home">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#F2A7C3"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#F2A7C3" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#F2A7C3" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#F2A7C3" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#141114"/></svg></span>
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#C65D82"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#C65D82" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#C65D82" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#C65D82" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#FFFFFF"/></svg></span>
         <span class="brand-name">Petalnodes</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
@@ -47,11 +47,10 @@
 
   <main id="top">
     <section class="hero">
-      <div class="hero-glow" aria-hidden="true"></div>
       <div class="hero-inner">
         <div class="hero-copy">
           <p class="status-pill" id="heroStatusPill"><span class="status-dot status-dot--wait" aria-hidden="true"></span><span id="heroStatusText">Checking bot status</span></p>
-          <h1>Your server,<br><em>quietly</em> under<br>control.</h1>
+          <h1>Run your Discord server from one calm console.</h1>
           <p class="hero-sub">Anti-nuke security, automod, tickets, leveling, economy and music — 200+ commands and one calm console. No premium wall. Every feature, free, for every server.</p>
           <div class="hero-cta">
             <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord
@@ -99,15 +98,14 @@
       </div>
     </section>
 
-    <div class="marquee" aria-hidden="true"><div class="marquee-track">
-      <span>Anti-Nuke</span><i>✿</i><span>Automod</span><i>✿</i><span>Tickets</span><i>✿</i><span>Leveling</span><i>✿</i><span>Economy</span><i>✿</i><span>Music</span><i>✿</i><span>Giveaways</span><i>✿</i><span>Welcome</span><i>✿</i><span>Backups</span><i>✿</i><span>Analytics</span><i>✿</i>
-      <span>Anti-Nuke</span><i>✿</i><span>Automod</span><i>✿</i><span>Tickets</span><i>✿</i><span>Leveling</span><i>✿</i><span>Economy</span><i>✿</i><span>Music</span><i>✿</i><span>Giveaways</span><i>✿</i><span>Welcome</span><i>✿</i><span>Backups</span><i>✿</i><span>Analytics</span><i>✿</i>
-    </div></div>
+    <div class="systems-strip" aria-label="Systems included">
+      <span>Anti-Nuke</span><span>Automod</span><span>Tickets</span><span>Leveling</span><span>Economy</span><span>Music</span><span>Giveaways</span><span>Welcome</span><span>Backups</span><span>Analytics</span>
+    </div>
 
     <section id="features" class="section">
       <div class="section-head">
         <p class="eyebrow">The Bot</p>
-        <h2>Everything your server needs.<br><em>Nothing it doesn't.</em></h2>
+        <h2>Everything your server needs. Nothing it doesn't.</h2>
         <p class="section-sub">Security, support and community systems that stay out of your way until the moment you need them.</p>
       </div>
       <div id="featuresGrid" class="features-grid">
@@ -156,10 +154,63 @@
       </div>
     </section>
 
+    <section id="showcase" class="section showcase">
+      <div class="showcase-copy">
+        <p class="eyebrow">Inside the console</p>
+        <h2>Built for the moments that matter.</h2>
+        <p class="section-sub">A raid at midnight. A support queue on a busy morning. Music for the voice channel. Petalnodes handles each one from the same place, with the same calm interface.</p>
+        <a class="btn btn-ghost" href="#servers">Open Dashboard</a>
+      </div>
+      <div class="showcase-panels">
+        <article class="show-panel">
+          <span class="show-tag">Security</span>
+          <h3>Anti-nuke that acts before you wake up</h3>
+          <p>Mass channel, role and ban actions are detected and stopped, with a trusted whitelist so your own staff are never flagged. Raid mode and a panic lock are one switch away.</p>
+          <ul class="check-list"><li>Whitelist for trusted staff</li><li>Raid mode and panic lock</li><li>Anti-alt and scam-link checks</li></ul>
+        </article>
+        <article class="show-panel show-panel--tint">
+          <span class="show-tag">Support</span>
+          <h3>Tickets your team can actually keep up with</h3>
+          <p>Support, billing, sales and report panels with claiming, transfers and ratings. Every closed ticket leaves a clean HTML transcript you can share by link.</p>
+          <ul class="check-list"><li>Claim, transfer and rate</li><li>Shareable transcripts</li><li>Per-server channel mapping</li></ul>
+        </article>
+        <article class="show-panel">
+          <span class="show-tag">Community</span>
+          <h3>Leveling, economy and music — soft by default</h3>
+          <p>Message XP, ranks, coins and a shop keep members coming back. The music queue is clean and quiet by default, controlled from Discord or the dashboard player.</p>
+          <ul class="check-list"><li>Ranks and level roles</li><li>Daily rewards and shop</li><li>Queue, loop, shuffle, volume</li></ul>
+        </article>
+        <article class="show-panel show-panel--tint">
+          <span class="show-tag">Control</span>
+          <h3>Every module, one login</h3>
+          <p>Log in with Discord, choose your server, and the full console opens — moderation, automod, welcome, embeds, backups, analytics and more. No token, no setup files.</p>
+          <ul class="check-list"><li>Discord OAuth login</li><li>30+ console modules</li><li>Changes apply instantly</li></ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="explorer" class="section">
+      <div class="section-head">
+        <p class="eyebrow">Command explorer</p>
+        <h2>See what you can type.</h2>
+        <p class="section-sub">A preview of the library. Pick a category — the full list lives in Discord with <code class="inline-code">!help</code>.</p>
+      </div>
+      <div class="explorer" >
+        <div class="explorer-tabs" role="tablist" aria-label="Command categories">
+          <button type="button" class="explorer-tab active" data-explorer="security" role="tab" aria-selected="true">Security</button>
+          <button type="button" class="explorer-tab" data-explorer="moderation" role="tab" aria-selected="false">Moderation</button>
+          <button type="button" class="explorer-tab" data-explorer="tickets" role="tab" aria-selected="false">Tickets</button>
+          <button type="button" class="explorer-tab" data-explorer="music" role="tab" aria-selected="false">Music</button>
+          <button type="button" class="explorer-tab" data-explorer="community" role="tab" aria-selected="false">Community</button>
+        </div>
+        <div class="explorer-panel" id="explorerPanel" role="tabpanel"></div>
+      </div>
+    </section>
+
     <section id="commands" class="section">
       <div class="section-head">
         <p class="eyebrow">Commands</p>
-        <h2>One prefix. <em>Two hundred</em> answers.</h2>
+        <h2>One prefix. Two hundred answers.</h2>
         <p class="section-sub">Type <code class="inline-code">!help</code> in Discord for the full library, or browse it here.</p>
       </div>
       <div id="commandsPreview" class="commands-grid">
@@ -177,7 +228,7 @@
     <section id="how" class="section">
       <div class="section-head">
         <p class="eyebrow">Get Started</p>
-        <h2>Running in <em>three</em> steps</h2>
+        <h2>Running in three steps</h2>
       </div>
       <ol class="steps-grid">
         <li class="step-card"><span class="step-num">01</span><h4>Add the bot</h4>
@@ -195,7 +246,7 @@
     <section id="access" class="section">
       <div class="section-head">
         <p class="eyebrow">Access Model</p>
-        <h2>Who can <em>do what</em></h2>
+        <h2>Who can do what</h2>
         <p class="section-sub">Three clear levels. Nobody gets more access than they need.</p>
       </div>
       <div class="access-grid">
@@ -220,19 +271,37 @@
       </div>
     </section>
 
-    <section class="section crazy-section">
-      <div class="logo-strip" aria-label="Systems included">
-        <span>Anti-Nuke</span><span>Automod</span><span>Tickets</span><span>Music</span><span>Leveling</span><span>Economy</span><span>Backups</span><span>Analytics</span>
+    <section id="compare" class="section">
+      <div class="section-head">
+        <p class="eyebrow">Why Petalnodes</p>
+        <h2>One bot instead of five.</h2>
+        <p class="section-sub">Most servers stitch together a moderation bot, a ticket bot, a music bot and a leveling bot — then pay to unlock half of each. Petalnodes is one bot, and all of it is free.</p>
       </div>
-      <div class="free-panel tilt">
+      <div class="compare-wrap">
+        <table class="compare-table">
+          <thead><tr><th scope="col"></th><th scope="col">Petalnodes</th><th scope="col">Typical setup</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Price</th><td>₹0, every feature</td><td>Premium tiers per bot</td></tr>
+            <tr><th scope="row">Bots to manage</th><td>One</td><td>Four or five</td></tr>
+            <tr><th scope="row">Dashboard</th><td>One console, Discord login</td><td>A different site per bot</td></tr>
+            <tr><th scope="row">Anti-nuke</th><td>Included</td><td>Often a separate paid bot</td></tr>
+            <tr><th scope="row">Music</th><td>Included, soft by default</td><td>Locked or removed</td></tr>
+            <tr><th scope="row">Ticket transcripts</th><td>Shareable HTML links</td><td>Premium add-on</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="free-panel">
         <p class="eyebrow">Pricing</p>
-        <h2>₹0. <em>Forever.</em></h2>
+        <h2>₹0. Forever.</h2>
         <p>Every module, every command, every server. No premium wall, no locked features, no trial countdown.</p>
         <ul class="free-list"><li>200+ commands</li><li>Full console</li><li>Music &amp; tickets</li><li>Anti-nuke security</li></ul>
-        <a class="btn btn-primary btn-lg magnetic" href="#servers">Open Dashboard</a>
+        <a class="btn btn-primary btn-lg" href="#servers">Open Dashboard</a>
       </div>
       <div class="faq">
-        <div class="section-head"><p class="eyebrow">FAQ</p><h2>Questions, <em>answered</em></h2></div>
+        <div class="section-head"><p class="eyebrow">FAQ</p><h2>Questions, answered</h2></div>
         <details class="faq-item"><summary>Is Petalnodes really free?</summary><p>Yes. Every feature is free for every server — login with Discord, choose your server, open the console.</p></details>
         <details class="faq-item"><summary>Who can open the console?</summary><p>Anyone with Administrator or Manage Server permission in that server. Discord login proves it, no token needed.</p></details>
         <details class="faq-item"><summary>What if someone tries to nuke my server?</summary><p>Anti-nuke watches mass channel, role and ban actions, with a trusted whitelist, raid mode and a panic lock.</p></details>
@@ -243,7 +312,7 @@
     <section class="section">
       <div class="final-cta">
         <p class="eyebrow">Petalnodes</p>
-        <h2>Give your server a calmer<br>way to <em>run itself.</em></h2>
+        <h2>Give your server a calmer way to run itself.</h2>
         <p>Security, support and community systems in one console. Every feature free, ready in minutes.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord</a>
@@ -260,7 +329,7 @@
       <div class="footer-top">
         <div class="footer-brand">
           <a class="brand brand--light" href="#top" aria-label="Petalnodes home">
-            <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#F2A7C3"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#F2A7C3" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#F2A7C3" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#F2A7C3" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#141114"/></svg></span>
+            <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#C65D82"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#C65D82" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#C65D82" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#C65D82" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#FFFFFF"/></svg></span>
             <span class="brand-name">Petalnodes</span>
           </a>
           <p class="footer-tagline">The Petalnodes Discord bot — security, support and community tools that grow with your server.</p>
@@ -291,7 +360,6 @@
           <a href="#docs">Terms of use</a><a href="#docs">Privacy</a><a href="#docs">Data &amp; backups</a>
         </nav>
       </div>
-      <p class="footer-wordmark" aria-hidden="true">PETALNODES</p>
       <div class="footer-bottom">
         <p>© 2026 Petalnodes. All rights reserved.</p>
         <p class="footer-bottom-links">
@@ -307,7 +375,7 @@
 
   <div id="menuSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Menu">
     <div class="sheet-head">
-      <span class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#F2A7C3"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#F2A7C3" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#F2A7C3" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#F2A7C3" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#141114"/></svg></span><span class="brand-name">Petalnodes</span></span>
+      <span class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#C65D82"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#C65D82" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#C65D82" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#C65D82" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#FFFFFF"/></svg></span><span class="brand-name">Petalnodes</span></span>
       <button id="menuSheetClose" class="btn btn-ghost btn-icon" type="button" aria-label="Close menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -347,7 +415,7 @@
   <header class="site-nav">
     <div class="nav-inner">
       <a class="brand" href="#top" aria-label="Petalnodes home">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#F2A7C3"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#F2A7C3" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#F2A7C3" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#F2A7C3" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#141114"/></svg></span>
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#C65D82"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#C65D82" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#C65D82" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#C65D82" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#FFFFFF"/></svg></span>
         <span class="brand-name">Petalnodes</span>
       </a>
       <nav class="nav-links" aria-label="Dashboard">
@@ -382,7 +450,7 @@
 <div id="appView" class="app-view" hidden>
   <nav id="sidebar" class="sidebar" aria-label="Control center">
     <a class="brand sidebar-brand" href="#top" aria-label="Petalnodes control center">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#F2A7C3"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#F2A7C3" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#F2A7C3" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#F2A7C3" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#141114"/></svg></span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#C65D82"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#C65D82" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#C65D82" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#C65D82" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#FFFFFF"/></svg></span>
       <span class="brand-name">Petalnodes</span>
       <span class="badge badge-pink">Console</span>
     </a>
@@ -459,6 +527,6 @@
   </div>
 </div>
 
-<script src="app.js?v=20261224crazy1" defer></script>
+<script src="app.js?v=20261224minimal1" defer></script>
 </body>
 </html>
