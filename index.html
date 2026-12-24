@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261224charcoal1">
+<link rel="stylesheet" href="style.css?v=20261224karen1">
 </head>
 <body>
 <a class="skip-link" href="#top">Skip to content</a>
@@ -51,20 +51,17 @@
       <div class="hero-inner">
         <div class="hero-copy">
           <p class="status-pill" id="heroStatusPill"><span class="status-dot status-dot--wait" aria-hidden="true"></span><span id="heroStatusText">Checking bot status</span></p>
-          <h1>Run your Discord server from one calm console.</h1>
-          <p class="hero-sub">Anti-nuke security, automod, tickets, leveling, economy and music — 200+ commands and one calm console. No premium wall. Every feature, free, for every server.</p>
+          <h1>Protection, support and community tools for Discord, in one console.</h1>
+          <p class="hero-sub">Anti-nuke, automod, tickets, leveling, economy and music — with a dashboard that shows what the bot is actually doing.</p>
+          <ul class="hero-points">
+            <li><strong>Stops a nuke before it spreads</strong><span>Mass deletions, bans and role changes are caught and locked down, with a whitelist for trusted staff.</span></li>
+            <li><strong>Filters that work together</strong><span>Bad words, links, invites, caps and scam checks run in one predictable automod.</span></li>
+            <li><strong>Control without a token</strong><span>Log in with Discord, choose your server, and every module opens. Every feature is free.</span></li>
+          </ul>
           <div class="hero-cta">
             <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             <a class="btn btn-ghost btn-lg" href="#servers">Open Dashboard</a>
-          </div>
-          <div id="publicStats" class="stats-row" aria-label="Live community statistics">
-            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Members</span></div>
-            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Channels</span></div>
-            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Roles</span></div>
-            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Commands</span></div>
-            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Open tickets</span></div>
-            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Boost level</span></div>
           </div>
         </div>
 
@@ -99,15 +96,32 @@
       </div>
     </section>
 
+
+    <section id="reporting" class="section reporting">
+      <div class="section-head section-head--row">
+        <div><p class="eyebrow">Live report</p><h2>What the bot is reporting</h2>
+        <p class="section-sub">Read live from the bot. If a figure cannot be read, it shows as unavailable — never as a made-up zero.</p></div>
+        <span class="report-updated" id="reportUpdated">Live snapshot</span>
+      </div>
+      <div class="report-card"><div id="publicStats" class="stats-row" aria-label="Live community statistics">
+            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Members</span></div>
+            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Channels</span></div>
+            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Roles</span></div>
+            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Commands</span></div>
+            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Open tickets</span></div>
+            <div class="stat-card"><span class="skeleton skeleton-value"></span><span class="stat-label">Boost level</span></div>
+          </div></div>
+    </section>
+
     <div class="systems-strip" aria-label="Systems included">
       <span>Anti-Nuke</span><span>Automod</span><span>Tickets</span><span>Leveling</span><span>Economy</span><span>Music</span><span>Giveaways</span><span>Welcome</span><span>Backups</span><span>Analytics</span>
     </div>
 
     <section id="features" class="section">
       <div class="section-head">
-        <p class="eyebrow">The Bot</p>
-        <h2>Everything your server needs. Nothing it doesn't.</h2>
-        <p class="section-sub">Security, support and community systems that stay out of your way until the moment you need them.</p>
+        <p class="eyebrow">Modules</p>
+        <h2>What you can turn on</h2>
+        <p class="section-sub">Open any module for what it does. Every one is included — no premium wall.</p>
       </div>
       <div id="featuresGrid" class="features-grid">
         <article class="feature-card feature-card--wide">
@@ -155,81 +169,14 @@
       </div>
     </section>
 
-    <section id="showcase" class="section showcase">
-      <div class="showcase-copy">
-        <p class="eyebrow">Inside the console</p>
-        <h2>Built for the moments that matter.</h2>
-        <p class="section-sub">A raid at midnight. A support queue on a busy morning. Music for the voice channel. Petalnodes handles each one from the same place, with the same calm interface.</p>
-        <a class="btn btn-ghost" href="#servers">Open Dashboard</a>
-      </div>
-      <div class="showcase-panels">
-        <article class="show-panel">
-          <span class="show-tag">Security</span>
-          <h3>Anti-nuke that acts before you wake up</h3>
-          <p>Mass channel, role and ban actions are detected and stopped, with a trusted whitelist so your own staff are never flagged. Raid mode and a panic lock are one switch away.</p>
-          <ul class="check-list"><li>Whitelist for trusted staff</li><li>Raid mode and panic lock</li><li>Anti-alt and scam-link checks</li></ul>
-        </article>
-        <article class="show-panel show-panel--tint">
-          <span class="show-tag">Support</span>
-          <h3>Tickets your team can actually keep up with</h3>
-          <p>Support, billing, sales and report panels with claiming, transfers and ratings. Every closed ticket leaves a clean HTML transcript you can share by link.</p>
-          <ul class="check-list"><li>Claim, transfer and rate</li><li>Shareable transcripts</li><li>Per-server channel mapping</li></ul>
-        </article>
-        <article class="show-panel">
-          <span class="show-tag">Community</span>
-          <h3>Leveling, economy and music — soft by default</h3>
-          <p>Message XP, ranks, coins and a shop keep members coming back. The music queue is clean and quiet by default, controlled from Discord or the dashboard player.</p>
-          <ul class="check-list"><li>Ranks and level roles</li><li>Daily rewards and shop</li><li>Queue, loop, shuffle, volume</li></ul>
-        </article>
-        <article class="show-panel show-panel--tint">
-          <span class="show-tag">Control</span>
-          <h3>Every module, one login</h3>
-          <p>Log in with Discord, choose your server, and the full console opens — moderation, automod, welcome, embeds, backups, analytics and more. No token, no setup files.</p>
-          <ul class="check-list"><li>Discord OAuth login</li><li>30+ console modules</li><li>Changes apply instantly</li></ul>
-        </article>
-      </div>
-    </section>
 
-    <section id="explorer" class="section">
-      <div class="section-head">
-        <p class="eyebrow">Command explorer</p>
-        <h2>See what you can type.</h2>
-        <p class="section-sub">A preview of the library. Pick a category — the full list lives in Discord with <code class="inline-code">!help</code>.</p>
-      </div>
-      <div class="explorer" >
-        <div class="explorer-tabs" role="tablist" aria-label="Command categories">
-          <button type="button" class="explorer-tab active" data-explorer="security" role="tab" aria-selected="true">Security</button>
-          <button type="button" class="explorer-tab" data-explorer="moderation" role="tab" aria-selected="false">Moderation</button>
-          <button type="button" class="explorer-tab" data-explorer="tickets" role="tab" aria-selected="false">Tickets</button>
-          <button type="button" class="explorer-tab" data-explorer="music" role="tab" aria-selected="false">Music</button>
-          <button type="button" class="explorer-tab" data-explorer="community" role="tab" aria-selected="false">Community</button>
-        </div>
-        <div class="explorer-panel" id="explorerPanel" role="tabpanel"></div>
-      </div>
-    </section>
 
-    <section id="commands" class="section">
-      <div class="section-head">
-        <p class="eyebrow">Commands</p>
-        <h2>One prefix. Two hundred answers.</h2>
-        <p class="section-sub">Type <code class="inline-code">!help</code> in Discord for the full library, or browse it here.</p>
-      </div>
-      <div id="commandsPreview" class="commands-grid">
-        <article class="cmd-card"><h4>Moderation</h4><p><code>!ban</code> <code>!kick</code> <code>!timeout</code> <code>!warn</code> <code>!purge</code> <code>!lock</code> <code>!slowmode</code> <code>!case</code></p></article>
-        <article class="cmd-card"><h4>Security</h4><p><code>!antinuke</code> <code>!raidmode</code> <code>!panic</code> <code>!automod</code> <code>!captcha</code> <code>!scamfilter</code></p></article>
-        <article class="cmd-card"><h4>Tickets &amp; Support</h4><p><code>!ticketadd</code> <code>!ticketclaim</code> <code>!ticketclose</code> <code>!transcript</code> <code>!faq</code> <code>!ask</code></p></article>
-        <article class="cmd-card"><h4>Leveling &amp; Economy</h4><p><code>!rank</code> <code>!leveltop</code> <code>!balance</code> <code>!daily</code> <code>!work</code> <code>!shop</code> <code>!baltop</code></p></article>
-        <article class="cmd-card"><h4>Giveaways &amp; Fun</h4><p><code>!gstart</code> <code>!greroll</code> <code>!poll</code> <code>!suggest</code> <code>!counting</code> <code>!birthday</code></p></article>
-        <article class="cmd-card"><h4>Music</h4><p><code>!play</code> <code>!skip</code> <code>!queue</code> <code>!nowplaying</code> <code>!volume</code> <code>!loop</code></p></article>
-      </div>
-      <p class="section-cta"><a class="btn btn-primary btn-lg" href="#commands-page">Browse all commands
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
-    </section>
 
     <section id="how" class="section">
       <div class="section-head">
-        <p class="eyebrow">Get Started</p>
-        <h2>Running in three steps</h2>
+        <p class="eyebrow">Setup</p>
+        <h2>Three steps to a configured server</h2>
+        <p class="section-sub">From the invite to a module that is switched on.</p>
       </div>
       <ol class="steps-grid">
         <li class="step-card"><span class="step-num">01</span><h4>Add the bot</h4>
@@ -247,74 +194,39 @@
     <section id="access" class="section">
       <div class="section-head">
         <p class="eyebrow">Access Model</p>
-        <h2>Who can do what</h2>
-        <p class="section-sub">Three clear levels. Nobody gets more access than they need.</p>
+        <h2>Who can change what</h2>
+        <p class="section-sub">Access is checked by Discord permission, not by hiding a button.</p>
       </div>
       <div class="access-grid">
         <article class="access-card">
           <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span>
-          <h4>Members</h4>
+          <p class="access-kicker">Member</p><h4>Members in the server</h4>
           <p>Verify once with Discord, then use commands, tickets, leveling and economy like normal. No dashboard account needed.</p>
           <span class="access-tag">Verify in-server</span>
         </article>
         <article class="access-card access-card--mid">
           <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
-          <h4>Server admins</h4>
+          <p class="access-kicker">Administrator</p><h4>Administrator or Manage Server</h4>
           <p>Anyone with Administrator or Manage Server can log in, pick their server and configure channels and features.</p>
           <span class="access-tag">Discord OAuth login</span>
         </article>
         <article class="access-card">
           <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6"/></svg></span>
-          <h4>Everyone</h4>
+          <p class="access-kicker">Every server</p><h4>Every feature, free</h4>
           <p>Every feature is free for every server — log in with Discord, choose your server, and open the full console.</p>
           <span class="access-tag">All features free</span>
         </article>
       </div>
     </section>
 
-    <section id="compare" class="section">
-      <div class="section-head">
-        <p class="eyebrow">Why Petalnodes</p>
-        <h2>One bot instead of five.</h2>
-        <p class="section-sub">Most servers stitch together a moderation bot, a ticket bot, a music bot and a leveling bot — then pay to unlock half of each. Petalnodes is one bot, and all of it is free.</p>
-      </div>
-      <div class="compare-wrap">
-        <table class="compare-table">
-          <thead><tr><th scope="col"></th><th scope="col">Petalnodes</th><th scope="col">Typical setup</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Price</th><td>₹0, every feature</td><td>Premium tiers per bot</td></tr>
-            <tr><th scope="row">Bots to manage</th><td>One</td><td>Four or five</td></tr>
-            <tr><th scope="row">Dashboard</th><td>One console, Discord login</td><td>A different site per bot</td></tr>
-            <tr><th scope="row">Anti-nuke</th><td>Included</td><td>Often a separate paid bot</td></tr>
-            <tr><th scope="row">Music</th><td>Included, soft by default</td><td>Locked or removed</td></tr>
-            <tr><th scope="row">Ticket transcripts</th><td>Shareable HTML links</td><td>Premium add-on</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
 
-    <section class="section">
-      <div class="free-panel">
-        <p class="eyebrow">Pricing</p>
-        <h2>₹0. Forever.</h2>
-        <p>Every module, every command, every server. No premium wall, no locked features, no trial countdown.</p>
-        <ul class="free-list"><li>200+ commands</li><li>Full console</li><li>Music &amp; tickets</li><li>Anti-nuke security</li></ul>
-        <a class="btn btn-primary btn-lg" href="#servers">Open Dashboard</a>
-      </div>
-      <div class="faq">
-        <div class="section-head"><p class="eyebrow">FAQ</p><h2>Questions, answered</h2></div>
-        <details class="faq-item"><summary>Is Petalnodes really free?</summary><p>Yes. Every feature is free for every server — login with Discord, choose your server, open the console.</p></details>
-        <details class="faq-item"><summary>Who can open the console?</summary><p>Anyone with Administrator or Manage Server permission in that server. Discord login proves it, no token needed.</p></details>
-        <details class="faq-item"><summary>What if someone tries to nuke my server?</summary><p>Anti-nuke watches mass channel, role and ban actions, with a trusted whitelist, raid mode and a panic lock.</p></details>
-        <details class="faq-item"><summary>Does it play music?</summary><p>Yes — queue, skip, loop, shuffle and volume from Discord or the dashboard player, soft by default.</p></details>
-      </div>
-    </section>
 
     <section class="section">
       <div class="final-cta">
         <p class="eyebrow">Petalnodes</p>
-        <h2>Give your server a calmer way to run itself.</h2>
-        <p>Security, support and community systems in one console. Every feature free, ready in minutes.</p>
+        <h2>Add Petalnodes to a server</h2>
+        <p>Invite the bot, then sign in with Discord to configure it from the dashboard.</p>
+        <div class="final-cmds"><div><code>!help</code><span>See every command</span></div><div><code>!setup all</code><span>Build the server structure</span></div><div><code>!antinuke</code><span>Check protection status</span></div></div>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord</a>
           <a class="btn btn-ghost btn-lg" href="#docs">Read the docs</a>
@@ -528,6 +440,6 @@
   </div>
 </div>
 
-<script src="app.js?v=20261224charcoal1" defer></script>
+<script src="app.js?v=20261224karen1" defer></script>
 </body>
 </html>
