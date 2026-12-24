@@ -138,8 +138,8 @@
       '</span><div style="font-size:26px;font-weight:700">' + esc(value) + "</div></div>";
   }
   function badge(text, ok) {
-    return '<span class="badge"' + (ok === true ? ' style="background:#DFF3E6;color:#1E7A46"' :
-      ok === false ? ' style="background:#FBE3E0;color:#B03A2E"' : "") + ">" + esc(text) + "</span>";
+    return '<span class="badge"' + (ok === true ? ' style="background:#1e2e26;color:#7fcda3"' :
+      ok === false ? ' style="background:#332220;color:#e89a8f"' : "") + ">" + esc(text) + "</span>";
   }
   function switchHTML(attrs, checked, label) {
     return '<label class="switch" aria-label="' + esc(label || "Toggle") +
@@ -428,7 +428,7 @@
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
     if (!values.length) {
-      ctx.strokeStyle = "#D8CDD2"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#3c3c42"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(2, h / 2); ctx.lineTo(w - 2, h / 2); ctx.stroke();
       return;
     }
@@ -446,7 +446,7 @@
       var upto = Math.max(2, Math.ceil(pts.length * t));
       ctx.beginPath();
       for (var i = 0; i < upto; i++) { if (i === 0) ctx.moveTo(X(i), Y(pts[i])); else ctx.lineTo(X(i), Y(pts[i])); }
-      ctx.strokeStyle = color || "#B94F74"; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.strokeStyle = color || "#cf7d9b"; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
       ctx.stroke();
       ctx.lineTo(X(upto - 1), h); ctx.lineTo(X(0), h); ctx.closePath();
       ctx.fillStyle = "rgba(185,79,116,.10)"; ctx.fill();
@@ -1313,7 +1313,7 @@
         '<p class="pn-muted">Current members, channels and roles reported by the bot.</p>' +
         '<canvas id="statusSizeChart" aria-label="Server size chart"></canvas></div></div>' +
         '<p style="text-align:center;margin-top:20px"><button type="button" class="btn btn-ghost" id="statusRetry">Refresh now</button></p>';
-      drawSparkline($("statusLatencyChart"), state.latencyHistory.slice(-24), "#E85D8A");
+      drawSparkline($("statusLatencyChart"), state.latencyHistory.slice(-24), "#cf7d9b");
       drawBarChart($("statusSizeChart"),
         [["Members", st.members], ["Channels", st.channels], ["Roles", st.roles],
          ["Commands", st.commands], ["Open tickets", st.openTickets]]
@@ -1341,13 +1341,13 @@
         var v = Number(pair[1]) || 0;
         var bh = Math.max(4, (h - 52) * (v / max)) * ease;
         var x = gap + i * (bw + gap), y = h - 30 - bh;
-        ctx.fillStyle = i % 2 ? "#F4A6C1" : "#E85D8A";
+        ctx.fillStyle = i % 2 ? "#8a5a6d" : "#cf7d9b";
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, 7); else ctx.rect(x, y, bw, bh);
         ctx.fill();
-        ctx.fillStyle = "#29232A"; ctx.font = "800 13px Nunito, sans-serif"; ctx.textAlign = "center";
+        ctx.fillStyle = "#f4f0f1"; ctx.font = "800 13px Nunito, sans-serif"; ctx.textAlign = "center";
         ctx.fillText(fmtNum(v), x + bw / 2, y - 7);
-        ctx.fillStyle = "#777078"; ctx.font = "700 11.5px Nunito, sans-serif";
+        ctx.fillStyle = "#a89ea4"; ctx.font = "700 11.5px Nunito, sans-serif";
         ctx.fillText(pair[0], x + bw / 2, h - 10);
       });
       if (t < 1 && canvas.isConnected) requestAnimationFrame(frame);
