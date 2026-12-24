@@ -313,6 +313,20 @@
     show($("appView"), name === "app");
     window.scrollTo(0, 0);
   }
+  function isControlRoute() { return window.location.hash === "#control"; }
+  function clearHash() {
+    if (window.location.hash) history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  function routeFromHash() {
+    if (isControlRoute()) {
+      if (state.connected) { showView("app"); return; }
+      showView("login");
+      var saved = localStorage.getItem(LS_TOKEN);
+      if (saved && !state.autoTried) { state.autoTried = true; connect(); }
+    } else {
+      showView("public");
+    }
+  }
   function loginError(message) {
     var el = $("loginError");
     if (!el) { if (message) toast(message, true); return; }
@@ -334,6 +348,7 @@
       localStorage.setItem(LS_TOKEN, apiToken());
       var sn = $("serverName");
       if (sn) sn.textContent = cfg.guild || "Petalnodes";
+      if (!isControlRoute()) history.replaceState(null, "", "#control");
       showView("app");
       buildNav();
       navigate("overview");
@@ -359,6 +374,8 @@
     var t = $("dashToken");
     if (t) t.value = "";
     loginError("");
+    state.autoTried = false;
+    clearHash();
     showView("public");
     loadPublicStats();
     toast("Logged out.");
@@ -1039,7 +1056,7 @@
     list.querySelectorAll("[data-palette-module]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         closePalette();
-        if (!state.connected) { showView("login"); return; }
+        if (!state.connected) { window.location.hash = "control"; return; }
         showView("app");
         navigate(btn.getAttribute("data-palette-module"));
       });
@@ -1080,15 +1097,12 @@
 
     renderPublicStatic();
     loadPublicStats();
-    showView("public");
+    routeFromHash();
+    window.addEventListener("hashchange", routeFromHash);
     closePalette();
 
-    var adminBtn = $("adminBtn");
-    if (adminBtn) adminBtn.addEventListener("click", function () {
-      showView(state.connected ? "app" : "login");
-    });
     var loginBack = $("loginBack");
-    if (loginBack) loginBack.addEventListener("click", function () { showView("public"); });
+    if (loginBack) loginBack.addEventListener("click", function () { clearHash(); showView("public"); });
     var connectBtn = $("connectBtn");
     if (connectBtn) connectBtn.addEventListener("click", connect);
     if (dashToken) dashToken.addEventListener("keydown", function (e) {
@@ -1169,7 +1183,7 @@
           var target = matches[state.paletteIndex] || matches[0];
           if (!target) return;
           closePalette();
-          if (!state.connected) { showView("login"); return; }
+          if (!state.connected) { window.location.hash = "control"; return; }
           showView("app");
           navigate(target[0]);
         } else if (e.key === "Escape") {
