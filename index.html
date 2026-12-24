@@ -5,12 +5,12 @@
 <meta name="theme-color" content="#0f0f10">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Petalnodes — The Discord Bot, Beautifully Run</title>
-<meta name="description" content="Petalnodes is the premium Discord bot: anti-nuke security, automod, tickets, leveling, economy, music and 200+ commands in one calm console. Every feature free.">
+<meta name="description" content="Petalnodes is the Discord bot: anti-nuke security, automod, tickets, leveling, economy, music and 200+ commands in one calm console. Every feature free.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z' fill='%23C65D82'/%3E%3Cpath d='M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z' fill='%23C65D82' opacity='.72'/%3E%3Cpath d='M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z' fill='%23C65D82' opacity='.5'/%3E%3Cpath d='M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z' fill='%23C65D82' opacity='.88'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23FFFFFF'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261224level1">
+<link rel="stylesheet" href="style.css?v=20261224fix3">
 </head>
 <body>
 <a class="skip-link" href="#top">Skip to content</a>
@@ -87,10 +87,8 @@
               <span class="lc-sub" id="consoleGuild"></span>
             </div>
           </div>
-          <div class="lc-foot">
-            <span class="lc-chip">Anti-nuke armed</span>
-            <span class="lc-chip">Automod on</span>
-            <span class="lc-chip">Tickets open</span>
+          <div class="lc-foot" id="lcChips">
+            <span class="lc-chip">Checking live status…</span>
           </div>
         </div>
       </div>
@@ -258,8 +256,8 @@
         </nav>
         <nav class="footer-col" aria-label="Panels">
           <h4>Panels</h4>
-          <a href="https://billing.petalnodes.cloud" target="_blank" rel="noopener">Billing</a>
-          <a href="https://panel.petalnodes.cloud" target="_blank" rel="noopener">Game Panel</a>
+          <a href="#servers">Bot Dashboard</a>
+          <a href="https://petalnodes.cloud" target="_blank" rel="noopener">Hosting</a>
           <a href="https://status.petalnodes.cloud" target="_blank" rel="noopener">Status</a>
         </nav>
         <nav class="footer-col" aria-label="Community">
@@ -277,8 +275,7 @@
         <p>© 2026 Petalnodes. All rights reserved.</p>
         <p class="footer-bottom-links">
           <a href="https://petalnodes.cloud" target="_blank" rel="noopener">Website</a>
-          <a href="https://billing.petalnodes.cloud" target="_blank" rel="noopener">Billing</a>
-          <a href="https://panel.petalnodes.cloud" target="_blank" rel="noopener">Game Panel</a>
+          <a href="#servers">Bot Dashboard</a>
           <a href="https://discord.gg/GS3wuc4HGk" target="_blank" rel="noopener">Discord</a>
           <a href="https://status.petalnodes.cloud" target="_blank" rel="noopener">Status</a>
         </p>
@@ -440,6 +437,6 @@
   </div>
 </div>
 
-<script src="app.js?v=20261224level1" defer></script>
+<script src="app.js?v=20261224fix3" defer></script>
 </body>
 </html>

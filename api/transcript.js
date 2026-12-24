@@ -34,6 +34,11 @@ function setProtectiveHeaders(res) {
 }
 
 function errorPage(req, res, status, title, message) {
+  if (status >= 429) {
+    const id = lib.errorId();
+    console.error("[" + id + "] transcript HTTP " + status + " " + title);
+    message += " (Reference: " + id + ")";
+  }
   const html = [
     "<!DOCTYPE html>",
     '<html lang="en"><head><meta charset="utf-8">',
@@ -42,15 +47,15 @@ function errorPage(req, res, status, title, message) {
     "<title>" + title + " — Petalnodes</title>",
     "<style>",
     "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;",
-    "font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#29232A;",
-    "background:radial-gradient(720px 420px at 15% 0%,rgba(244,166,193,.28),transparent 62%),#FFF8FA;padding:24px;box-sizing:border-box}",
-    ".card{background:#FFFFFF;border:1px solid #EEE5E9;border-radius:24px;",
-    "box-shadow:0 14px 34px rgba(120,70,95,.10);padding:40px 36px;max-width:440px;text-align:center}",
+    "font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#f4f0f1;",
+    "background:#0f0f10;padding:24px;box-sizing:border-box}",
+    ".card{background:#1d1d1f;border:1px solid #2b2b30;border-radius:18px;",
+    "padding:40px 36px;max-width:440px;text-align:center}",
     ".mark{font-size:34px;line-height:1;margin-bottom:14px}",
     "h1{font-size:24px;margin:0 0 10px}",
-    "p{margin:0;color:#777078;line-height:1.6}",
+    "p{margin:0;color:#a89ea4;line-height:1.6}",
     "</style></head><body>",
-    '<main class="card"><div class="mark" aria-hidden="true">🌸</div>',
+    '<main class="card">',
     "<h1>" + title + "</h1><p>" + message + "</p></main>",
     "</body></html>"
   ].join("\n");
@@ -92,6 +97,10 @@ module.exports = async (req, res) => {
       "Transcripts can only be opened with a normal browser link.");
   }
 
+  if (!lib.rateLimitOk(req, "transcript", 60, 60 * 1000)) {
+    return errorPage(req, res, 429, "Too many requests",
+      "Please wait a moment and open the transcript link again.");
+  }
   const token = extractToken(req);
   if (!TOKEN_RE.test(token)) return notFound(req, res);
 
@@ -119,18 +128,36 @@ module.exports = async (req, res) => {
       "The transcript could not be loaded right now. Please try again in a little while.");
   }
 
+  // Stream with a hard cap instead of buffering an unbounded body first.
   let body;
   try {
-    body = Buffer.from(await upstream.arrayBuffer());
+    const declared = Number(upstream.headers.get("content-length") || 0);
+    if (declared > MAX_BYTES) throw new Error("too large");
+    const chunks = [];
+    let total = 0;
+    const reader = upstream.body && upstream.body.getReader ? upstream.body.getReader() : null;
+    if (!reader) {
+      body = Buffer.from(await upstream.arrayBuffer());
+      if (body.length > MAX_BYTES) throw new Error("too large");
+    } else {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.length;
+        if (total > MAX_BYTES) {
+          try { await reader.cancel(); } catch (e) {}
+          throw new Error("too large");
+        }
+        chunks.push(Buffer.from(value));
+      }
+      body = Buffer.concat(chunks);
+    }
   } catch (err) {
     console.error("transcript body read failed", err.message);
     return errorPage(req, res, 502, "Transcript unavailable",
-      "The transcript could not be loaded right now. Please try again in a little while.");
-  }
-  if (body.length > MAX_BYTES) {
-    console.error("transcript too large", body.length);
-    return errorPage(req, res, 502, "Transcript unavailable",
-      "This transcript is too large to display here. Please ask the server staff for the file.");
+      err.message === "too large"
+        ? "This transcript is too large to display here. Please ask the server staff for the file."
+        : "The transcript could not be loaded right now. Please try again in a little while.");
   }
 
   res.statusCode = 200;

@@ -1,5 +1,7 @@
 // GET /api/auth/me — current logged-in Discord user, or 401.
-// Only public profile fields are returned; tokens stay in the sealed cookie.
+// Only public profile fields are returned; tokens stay in the sealed
+// cookie. requireSession also rotates the Discord tokens when they are
+// near expiry, so a live session does not silently die at token expiry.
 "use strict";
 
 const lib = require("../_lib");
@@ -8,10 +10,13 @@ const { isBotOwner } = require("../console-proxy");
 module.exports = async (req, res) => {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
-    return lib.sendJson(res, 405, { error: "Method not allowed." });
+    return lib.sendError(res, 405, "Method not allowed.");
   }
-  const session = lib.getSession(req);
-  if (!session) return lib.sendJson(res, 401, { error: "Not logged in." });
+  const session = await lib.requireSession(req, res);
+  if (!session) return;
+  if (!lib.rateLimitOk(req, "auth-me", 120, 60 * 1000, session.uid)) {
+    return lib.tooMany(res, req);
+  }
   const isOwner = await isBotOwner(session).catch(() => false);
   lib.sendJson(res, 200, {
     is_owner: isOwner,

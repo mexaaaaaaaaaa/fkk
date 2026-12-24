@@ -7,7 +7,8 @@
 (function () {
   "use strict";
 
-  var DEFAULT_API_URL = "/botapi";
+  // Public stats/commands only, via the server-side allowlist proxy.
+  function publicApiUrl(name) { return "/api/public?path=" + name; }
 
   // ---------------------------------------------------------------- helpers
   function $(id) { return document.getElementById(id); }
@@ -68,7 +69,7 @@
     var s = document.createElement("style");
     s.id = "pn-dash-styles";
     s.textContent = [
-      ".pn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}",
+      ".pn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px}",
       ".pn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}",
       ".pn-field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}",
       ".pn-field label{font-weight:600;font-size:14px}",
@@ -77,10 +78,10 @@
       ".pn-table-wrap{overflow-x:auto}",
       ".pn-nav-item{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:9px 12px;border-radius:10px;cursor:pointer}",
       ".pn-nav-item:hover{background:rgba(244,166,193,.20)}",
-      ".pn-nav-item.active{background:#fff;box-shadow:0 4px 16px rgba(120,70,95,.14);font-weight:900}",
-      ".pn-toast{background:var(--card,#fff);color:inherit;border:1px solid var(--line,#EBDCC8);border-left:4px solid #2E9E5B;border-radius:12px;padding:12px 16px;margin-top:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-width:360px}",
-      ".pn-toast.error{border-left-color:#C0392B}",
-      ".pn-embed-preview{border-left:4px solid #E85D8A;background:rgba(0,0,0,.04);border-radius:8px;padding:14px 16px;white-space:pre-wrap;word-break:break-word}",
+      ".pn-nav-item.active{background:var(--surface,#1d1d1f);color:var(--accent,#cf7d9b);font-weight:650}",
+      ".pn-toast{background:var(--surface-2,#262628);color:var(--ink,#f4f0f1);border:1px solid var(--line-strong,#3c3c42);border-left:4px solid var(--accent,#cf7d9b);border-radius:12px;padding:12px 16px;margin-top:10px;box-shadow:0 12px 30px -10px rgba(0,0,0,.65);max-width:360px}",
+      ".pn-toast.error{border-left-color:var(--bad,#e58274);color:var(--bad,#e58274)}",
+      ".pn-embed-preview{border-left:4px solid var(--accent,#cf7d9b);background:#1e1f22;border-radius:8px;padding:14px 16px;white-space:pre-wrap;word-break:break-word}",
       ".pn-embed-preview img{max-width:100%;border-radius:8px;margin-top:10px}",
       ".pn-toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0}",
       ".pn-section-title{margin:22px 0 12px}",
@@ -90,11 +91,11 @@
       ".music-art{width:76px;height:76px;border-radius:14px;object-fit:cover;background:var(--soft-pink,#FBE7EF);display:flex;align-items:center;justify-content:center;color:var(--pink-ink,#B44A74);flex:0 0 auto}",
       ".music-art svg{width:34px;height:34px}",
       ".music-progress{height:8px;border-radius:99px;background:rgba(232,93,138,.16);overflow:hidden;margin-top:10px}",
-      ".music-progress>span{display:block;height:100%;background:#B94F74;border-radius:99px}",
+      ".music-progress>span{display:block;height:100%;background:var(--accent,#cf7d9b);border-radius:99px}",
       ".music-queue-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line,#EBDCC8)}",
       ".music-queue-main{min-width:0;flex:1}",
       ".music-queue-title{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      "input[type=range].music-volume{accent-color:#E57FA6;flex:1 1 160px;min-width:140px}",
+      "input[type=range].music-volume{accent-color:var(--accent,#cf7d9b);flex:1 1 160px;min-width:140px}",
       ".pn-card{background:var(--card,#fff);border:1px solid var(--line,#EBDCC8);border-radius:16px;padding:18px;margin-bottom:14px}",
       ".pn-card textarea,.pn-card input{width:100%;padding:10px 12px;border:1px solid var(--border-strong,#E3D3DB);border-radius:12px;background:var(--surface,#fff);min-height:46px;color:inherit;font:inherit;box-sizing:border-box;margin:6px 0 12px}",
       ".pn-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}",
@@ -228,7 +229,8 @@
         var v = row[c.key];
         if (c.format) return "<td>" + c.format(v, row) + "</td>";
         if (/(_at|_time|timestamp|date|ends|created|last_)/i.test(c.key) && v) return "<td>" + esc(fmtDate(v)) + "</td>";
-        return "<td>" + esc(cellText(v)) + "</td>";
+        var text = cellText(v);
+        return '<td title="' + esc(text) + '">' + esc(text) + "</td>";
       }).join("") + "</tr>";
     }).join("");
     return '<div class="pn-table-wrap"><table><thead><tr>' + head +
@@ -250,6 +252,11 @@
   var state = {
     connected: false,
     config: null,
+    configGuildId: "",
+    configInflight: null,
+    navSeq: 0,
+    renderGuildId: "",
+    pendingModule: "",
     overview: null,
     currentModule: "overview",
     paletteIndex: 0,
@@ -267,28 +274,55 @@
   // written here directly; update it if the bot application ever changes.
   var BOT_INVITE_URL = "https://discord.com/oauth2/authorize?client_id=1566821386130030642&permissions=8&scope=bot%20applications.commands";
 
-  function apiBase() { return DEFAULT_API_URL; }
   function selectedGuildId() {
     return state.currentGuild ? String(state.currentGuild.id) : "";
   }
+  function errorRef(data) {
+    return data && data.error_id ? " (Ref: " + data.error_id + ")" : "";
+  }
   function apiError(status, data) {
-    if (status === 401) return "Please log in with Discord first.";
-    if (status === 403) return (data && data.error) || "You do not have permission in this server.";
-    if (data && data.error) return String(data.error);
-    if (data && data.message) return String(data.message);
-    return "Request failed (HTTP " + status + ").";
+    if (status === 401) return "Please log in with Discord first." + errorRef(data);
+    if (status === 403) return ((data && data.error) || "You do not have permission in this server.") + errorRef(data);
+    if (data && data.error) return String(data.error) + errorRef(data);
+    if (data && data.message) return String(data.message) + errorRef(data);
+    return "Request failed (HTTP " + status + ")." + errorRef(data);
   }
   function consoleProxyUrl(path) {
     return "/api/console-proxy?path=" + encodeURIComponent(path) +
       "&guild_id=" + encodeURIComponent(selectedGuildId());
   }
+  function staleError() {
+    var err = new Error("Stale response ignored.");
+    err.stale = true;
+    return err;
+  }
+  var apiInflight = {};
   function apiGet(path) {
-    return fetch(consoleProxyUrl(path)).then(function (res) {
+    // Capture guild + render sequence: if the user switches server or
+    // module while this is in flight, the response belongs to the old
+    // context and must never render into the new one. Identical GETs in
+    // the same render share one in-flight request instead of duplicating
+    // bot/Discord calls.
+    var guildId = selectedGuildId();
+    var seq = state.navSeq;
+    var key = guildId + "|" + seq + "|" + path;
+    if (apiInflight[key]) return apiInflight[key];
+    var promise = fetch(consoleProxyUrl(path)).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
-        if (!res.ok) throw new Error(apiError(res.status, data));
+        if (selectedGuildId() !== guildId || state.navSeq !== seq) throw staleError();
+        if (!res.ok) {
+          var err = new Error(apiError(res.status, data));
+          err.status = res.status;
+          throw err;
+        }
         return data;
       });
     }, function () { throw new Error("Could not reach the dashboard server. Please try again."); });
+    apiInflight[key] = promise;
+    promise.catch(function () {}).then(function () {
+      if (apiInflight[key] === promise) delete apiInflight[key];
+    });
+    return promise;
   }
   function apiPost(path, body) {
     return fetch(consoleProxyUrl(path), {
@@ -297,7 +331,11 @@
       body: JSON.stringify(body || {})
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
-        if (!res.ok) throw new Error(apiError(res.status, data));
+        if (!res.ok) {
+          var err = new Error(apiError(res.status, data));
+          err.status = res.status;
+          throw err;
+        }
         return data;
       });
     }, function () { throw new Error("Could not reach the dashboard server. Please try again."); });
@@ -312,8 +350,28 @@
     });
   }
   function getConfig(force) {
-    if (state.config && !force) return Promise.resolve(state.config);
-    return apiGet("/api/config").then(function (cfg) { state.config = cfg; return cfg; });
+    var guildId = selectedGuildId();
+    if (!force && state.config && state.configGuildId === guildId) {
+      return Promise.resolve(state.config);
+    }
+    if (!force && state.configInflight &&
+        state.configInflight.guildId === guildId) {
+      return state.configInflight.promise;
+    }
+    var promise = apiGet("/api/config").then(function (cfg) {
+      if (selectedGuildId() === guildId) {
+        state.config = cfg;
+        state.configGuildId = guildId;
+      }
+      return cfg;
+    });
+    state.configInflight = { guildId: guildId, promise: promise };
+    promise.catch(function () {}).then(function () {
+      if (state.configInflight && state.configInflight.promise === promise) {
+        state.configInflight = null;
+      }
+    });
+    return promise;
   }
   function channelOptions(cfg, selected) {
     var channels = (cfg && cfg.channels) || [];
@@ -464,7 +522,9 @@
     var dot = pill ? pill.querySelector(".status-dot") : null;
     var lat = $("consoleLatency"), up = $("consoleUptime"),
         guildEl = $("consoleGuild"), ticker = $("cmdTicker");
+    var chips = $("lcChips");
     if (!st) {
+      if (chips) chips.innerHTML = '<span class="lc-chip">Live status unavailable</span>';
       if (pillText) pillText.textContent = "Live status unavailable";
       if (dot) dot.className = "status-dot status-dot--off";
       if (lat) lat.textContent = "—";
@@ -473,6 +533,18 @@
       if (ticker) ticker.innerHTML = '<span class="lc-muted">Live data unavailable — the bot API could not be reached. Nothing is shown here until it responds.</span>';
       drawSparkline($("latencySpark"), []);
       return;
+    }
+    if (chips) {
+      var chipList = [st.online ? "Bot online" : "Bot starting up"];
+      if (st.members !== null) chipList.push(fmtNum(st.members) + " members");
+      if (st.openTickets !== null) {
+        chipList.push(fmtNum(st.openTickets) + " open ticket" +
+          (Number(st.openTickets) === 1 ? "" : "s"));
+      }
+      if (st.commands !== null) chipList.push(fmtNum(st.commands) + " commands");
+      chips.innerHTML = chipList.map(function (c) {
+        return '<span class="lc-chip">' + esc(c) + "</span>";
+      }).join("");
     }
     if (pillText) pillText.textContent = st.online
       ? "Bot online" + (st.guildName ? " · " + st.guildName : "") : "Bot starting up";
@@ -508,8 +580,8 @@
   }
   function loadPublicStats() {
     var wrap = $("publicStats");
-    // No token header on purpose: /api/stats is the public endpoint.
-    return fetch(apiBase() + "/api/stats").then(function (res) {
+    // Public endpoint: stats only, proxied server-side.
+    return fetch(publicApiUrl("stats")).then(function (res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }).then(function (d) {
@@ -606,6 +678,35 @@
     window.scrollTo(0, 0);
   }
   function isControlRoute() { return /^#control([/?]|$)/.test(window.location.hash); }
+  // Console deep link: #control/<module>?guild=<id>. Only the guild id
+  // and module name are stored (hash + localStorage) — never a token.
+  function parseControlHash() {
+    var m = /^#control(?:\/([a-z]+))?(?:\?guild=(\d{5,25}))?$/.exec(window.location.hash);
+    return m ? { module: m[1] || "", guildId: m[2] || "" } : { module: "", guildId: "" };
+  }
+  function savedConsole() {
+    try {
+      var raw = localStorage.getItem("pn_console");
+      var data = raw ? JSON.parse(raw) : null;
+      if (data && /^\d{5,25}$/.test(String(data.guild_id || ""))) {
+        return { guildId: String(data.guild_id),
+                 module: /^[a-z]+$/.test(data.module || "") ? data.module : "" };
+      }
+    } catch (e) {}
+    return { guildId: "", module: "" };
+  }
+  function rememberConsole(moduleId) {
+    var guildId = selectedGuildId();
+    if (!guildId) return;
+    try {
+      localStorage.setItem("pn_console",
+        JSON.stringify({ guild_id: guildId, module: moduleId || "" }));
+    } catch (e) {}
+    var hash = "#control" + (moduleId ? "/" + moduleId : "") + "?guild=" + guildId;
+    if (window.location.hash !== hash) {
+      history.replaceState(null, "", hash);
+    }
+  }
   function clearHash() {
     if (window.location.hash) history.replaceState(null, "", window.location.pathname + window.location.search);
   }
@@ -632,7 +733,23 @@
   function routeFromHash() {
     closeAllSheets();
     if (isControlRoute()) {
-      if (state.connected && state.currentGuild) { showView("app"); return; }
+      var target = parseControlHash();
+      if (!target.guildId || !target.module) {
+        var saved = savedConsole();
+        if (!target.guildId) target.guildId = saved.guildId;
+        if (!target.module) target.module = saved.module;
+      }
+      if (state.connected && state.currentGuild &&
+          (!target.guildId || String(state.currentGuild.id) === target.guildId)) {
+        showView("app");
+        if (target.module && target.module !== state.currentModule) {
+          navigate(target.module);
+        }
+        return;
+      }
+      // Refresh / deep link: restore guild + module after the server
+      // list loads (renderServersView picks this up).
+      state.pendingRestore = target;
       showView("dash");
       renderServersView();
       return;
@@ -646,7 +763,7 @@
       renderVerifyView(parsed.arg);
     } else if (parsed.route === "verify-done") {
       showView("dash");
-      renderVerifyDoneView();
+      renderVerifyDoneView(parsed.params.get("error"));
     } else if (PUBLIC_PAGES.indexOf(parsed.route) !== -1) {
       showView("public");
       renderPublicPage(parsed.route);
@@ -662,10 +779,14 @@
     }
     updateNavActive(parsed.route);
   }
-  function openConsole(guild) {
+  function openConsole(guild, moduleId) {
     state.currentGuild = guild;
     state.config = null;
+    state.configGuildId = "";
+    state.configInflight = null;
+    state.guildConfig = null;
     state.overview = null;
+    state.navSeq += 1;
     var sn = $("serverName");
     if (sn) sn.textContent = guild.name || "";
     var swn = $("serverSwitcherName");
@@ -680,10 +801,10 @@
       }
     }
     state.connected = true;
-    history.replaceState(null, "", "#control");
     showView("app");
     buildNav();
-    navigate("overview");
+    navigate(moduleId || state.pendingModule || "overview");
+    state.pendingModule = "";
     toast("Dashboard opened for " + (guild.name || "your server") + ".");
   }
 
@@ -697,10 +818,16 @@
     var opts = options || {};
     opts.headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
     if (opts.body && typeof opts.body !== "string") opts.body = JSON.stringify(opts.body);
+    var guildId = selectedGuildId();
+    var seq = state.navSeq;
     return fetch(path, opts).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
+        if (guildId && (selectedGuildId() !== guildId || state.navSeq !== seq) &&
+            path.indexOf("/api/guild-config") === 0 && (!opts.method || opts.method === "GET")) {
+          throw staleError();
+        }
         if (!res.ok) {
-          var err = new Error((data && data.error) || ("Request failed (HTTP " + res.status + ")."));
+          var err = new Error(((data && data.error) || ("Request failed (HTTP " + res.status + ").")) + errorRef(data));
           err.status = res.status;
           throw err;
         }
@@ -740,16 +867,28 @@
   }
 
   function discordLogout() {
-    dashFetch("/api/auth/logout", { method: "POST" }).catch(function () {}).then(function () {
+    var logoutResult = null;
+    dashFetch("/api/auth/logout", { method: "POST" }).then(function (data) {
+      logoutResult = data;
+    }).catch(function () {}).then(function () {
       state.user = null;
       state.guilds = null;
       state.currentGuild = null;
       state.connected = false;
       state.config = null;
+      state.configGuildId = "";
+      state.guildConfig = null;
+      state.navSeq += 1;
+      try { localStorage.removeItem("pn_console"); } catch (e) {}
       updateUserNav();
       clearHash();
       showView("public");
-      toast("Logged out.");
+      if (logoutResult && logoutResult.revoked) toast("Logged out.");
+      else if (logoutResult) {
+        toast("Logged out here. Discord token revocation could not be confirmed.", true);
+      } else {
+        toast("Logout could not be confirmed by the server. Please try again.", true);
+      }
     });
   }
 
@@ -783,10 +922,21 @@
         return null;
       }
       return dashFetch("/api/guilds");
-    }).then(function (guilds) {
-      if (!guilds) return;
+    }).then(function (result) {
+      if (!result) return;
+      var guilds = Array.isArray(result) ? result : result.guilds;
+      var botAvailable = Array.isArray(result) || result.bot_available !== false;
       if (!Array.isArray(guilds)) throw new Error("Could not load your servers.");
       state.guilds = guilds;
+      if (state.pendingRestore && state.pendingRestore.guildId) {
+        var restore = state.pendingRestore;
+        state.pendingRestore = null;
+        var match = guilds.filter(function (g) {
+          return String(g.id) === restore.guildId && g.bot_present;
+        })[0];
+        if (match) { openConsole(match, restore.module || "overview"); return; }
+        toast("That server is not available in your dashboard list. Pick a server below.", true);
+      }
       if (!guilds.length) {
         content.innerHTML =
           '<div class="dash-head"><h1>Your servers</h1></div>' +
@@ -799,6 +949,10 @@
         '<div class="dash-head"><h1>Your servers</h1>' +
         '<p class="pn-muted">Logged in as <strong>' + esc(state.user.username) + "</strong>. " +
         "Servers with the bot already added can be set up right away.</p></div>" +
+        (botAvailable ? "" :
+          '<div class="card" style="margin-bottom:14px"><strong>Bot status unavailable.</strong> ' +
+          '<span class="pn-muted">The bot API did not answer, so "Bot not added" below may be ' +
+          "wrong. Refresh in a moment before re-inviting the bot.</span></div>") +
         '<div class="server-grid">' + guilds.map(function (g) {
           var members = g.member_count !== null && g.member_count !== undefined
             ? fmtNum(g.member_count) + " members" : "Members unknown";
@@ -840,7 +994,7 @@
   var CHANNEL_SLOTS = [
     ["welcome", "Welcome channel"], ["rules", "Rules channel"],
     ["announcements", "Announcements channel"], ["chat", "Chat channel"],
-    ["commands", "Commands channel"], ["tickets", "Tickets channel"],
+    ["commands", "Commands channel"], ["create-ticket", "Ticket panel channel"],
     ["logs", "Logs channel"]
   ];
   var DEFAULT_FEATURES = [
@@ -875,8 +1029,11 @@
 
   function drawGuildSetupForm(guild, cfg, contentEl, inConsole) {
     var content = contentEl || $("dashContent");
-    var channelsAvailable = Array.isArray(cfg.channels_available) ? cfg.channels_available
-      : (Array.isArray(cfg.channels_list) ? cfg.channels_list : []);
+    var channelsAvailable = (Array.isArray(cfg.channels_available) ? cfg.channels_available
+      : (Array.isArray(cfg.channels_list) ? cfg.channels_list : []))
+      .filter(function (c) {
+        return !/voice|category|stage|forum/i.test(String(c.type || ""));
+      });
     var chosen = isObj(cfg.channels) ? cfg.channels : {};
     var features = isObj(cfg.features) ? cfg.features : {};
     var featureKeys = Object.keys(features).length
@@ -910,9 +1067,9 @@
       esc(cfg.avatar_url || cfg.bot_avatar_url || "") + '"></div>' +
       "</div>" +
       '<div class="pn-field"><label for="setupWelcome">Welcome message</label>' +
-      '<textarea class="pn-input" id="setupWelcome" rows="4" placeholder="Welcome to the server!">' +
-      esc(cfg.welcome_message || cfg.welcome_text || "") + "</textarea>" +
-      '<p class="pn-muted">Sent when a new member joins. Leave empty to keep the current message.</p></div></div>' +
+      '<textarea class="pn-input" id="setupWelcome" rows="4" maxlength="2000" placeholder="Welcome to the server!">' +
+      esc(cfg.welcome_text || cfg.welcome_message || "") + "</textarea>" +
+      '<p class="pn-muted">Sent when a new member joins. Clearing this box clears the message.</p></div></div>' +
 
       '<div class="card" style="margin-bottom:14px"><h3>Channels</h3>' +
       '<p class="pn-muted">Pick which channel each system uses, or let the bot detect them by name.</p>' +
@@ -962,24 +1119,53 @@
       });
       btn.disabled = true;
       btn.textContent = "Saving...";
-      dashFetch("/api/guild-config", {
-        method: "POST",
-        body: {
-          guild_id: guild.id,
-          nickname: $("setupNickname").value.trim(),
-          avatar_url: $("setupAvatar").value.trim(),
-          welcome_message: $("setupWelcome").value,
-          channels: channels,
-          features: featureState
-        }
-      }).then(function (data) {
-        toast((data && data.message) || "Settings saved for " + guild.name + ".");
-      }).catch(function (err) {
-        toast(err.message, true);
-      }).then(function () {
-        btn.disabled = false;
-        btn.textContent = "Save settings";
-      });
+      var antinukeChanged = "antinuke" in featureState &&
+        !!featureState.antinuke !== (features.antinuke !== false);
+      var antinukeValue = featureState.antinuke;
+      delete featureState.antinuke;
+      var body = {
+        guild_id: guild.id,
+        nickname: $("setupNickname").value.trim(),
+        welcome_text: $("setupWelcome").value,
+        channels: channels,
+        features: featureState
+      };
+      // Only send the avatar when it actually changed: re-sending the
+      // current URL re-downloads it, and an empty box must not wipe the
+      // existing per-guild avatar on every save.
+      var avatarValue = $("setupAvatar").value.trim();
+      if (avatarValue !== String(cfg.avatar_url || cfg.bot_avatar_url || "")) {
+        body.avatar_url = avatarValue;
+      }
+      dashFetch("/api/guild-config", { method: "POST", body: body })
+        .then(function (data) {
+          var errs = data && isObj(data.errors) ? Object.keys(data.errors) : [];
+          if (errs.length) {
+            toast("Some settings did not save: " + errs.map(function (k) {
+              return k + " (" + data.errors[k] + ")";
+            }).join("; "), true);
+          } else {
+            toast((data && data.message) || "Settings saved for " + guild.name + ".");
+          }
+          if (!antinukeChanged) return null;
+          // Owner-only toggle goes in its own call, after the main save,
+          // so a plain admin never gets a 403 with half the form applied.
+          return dashFetch("/api/guild-config", {
+            method: "POST",
+            body: { guild_id: guild.id, features: { antinuke: antinukeValue } }
+          }).then(function () {
+            features.antinuke = antinukeValue;
+            toast("Anti-nuke " + (antinukeValue ? "enabled." : "disabled."));
+          }).catch(function (err) {
+            toast("Settings saved, but the anti-nuke toggle did not change: " +
+              err.message + " Only the server owner or an extra owner can change it.", true);
+          });
+        }).catch(function (err) {
+          toast(err.message, true);
+        }).then(function () {
+          btn.disabled = false;
+          btn.textContent = "Save settings";
+        });
     });
   }
 
@@ -1002,15 +1188,31 @@
       "</div>";
   }
 
-  function renderVerifyDoneView() {
+  function renderVerifyDoneView(errorCode) {
     var content = $("dashContent");
     if (!content) return;
     checkSession();
+    var title, body;
+    if (errorCode === "verify_failed") {
+      title = "Verification did not complete";
+      body = "Discord login worked, but the bot could not confirm your " +
+        "verification in that server. Please use the verify button inside " +
+        "the Discord server and try again. If it keeps failing, tell the " +
+        "server staff — the bot may be offline.";
+    } else if (errorCode === "store_failed") {
+      title = "Verified, with one warning";
+      body = "You are verified in the server. One part did not save: the " +
+        "member-backup record, so automatic restore may not include you. " +
+        "Verifying again later usually fixes it.";
+    } else {
+      title = "Verification complete";
+      body = "Your Discord account is connected and verified. " +
+        "You can close this tab and return to the server. " +
+        "If the server ever needs to restore its members, the bot can add you back automatically.";
+    }
     content.innerHTML =
-      '<div class="card dash-card-center"><h1>Verification complete</h1>' +
-      '<p class="pn-muted">Your Discord account is connected and verified. ' +
-      "You can close this tab and return to the server. " +
-      "If the server ever needs to restore its members, the bot can add you back automatically.</p>" +
+      '<div class="card dash-card-center"><h1>' + esc(title) + "</h1>" +
+      '<p class="pn-muted">' + esc(body) + "</p>" +
       '<p style="margin-top:18px"><a class="btn btn-primary btn-lg" href="#servers">Go to my servers</a></p></div>';
   }
 
@@ -1145,9 +1347,10 @@
     }
 
     if (state.publicCommands) { draw(state.publicCommands.list, state.publicCommands.note); return; }
-    // Try the live list first (works when the bot exposes it publicly);
-    // otherwise fall back to the known static list and say so.
-    fetch(apiBase() + "/api/commands").then(function (res) {
+    // Live list via the public allowlist proxy (the bot endpoint itself
+    // is token-gated; the proxy holds the token server-side). If it
+    // cannot be loaded, fall back to the known static list and say so.
+    fetch(publicApiUrl("commands")).then(function (res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }).then(function (d) {
@@ -1164,7 +1367,7 @@
     }).catch(function () {
       var rows = staticCommandList();
       state.publicCommands = { list: rows,
-        note: "Showing the known command list — the live list needs the bot online. Type !help in Discord for the full list." };
+        note: "Showing the known command list — the live list could not be loaded from the bot right now. Type !help in Discord for the full list." };
       if ($("pubCmdList")) draw(rows, state.publicCommands.note);
     });
   }
@@ -1422,7 +1625,7 @@
       ["access", "Access model",
         "<p><strong>Members</strong> verify in-server and use commands — no dashboard account.</p>" +
         "<p><strong>Server admins</strong> (Administrator or Manage Server) log in with Discord to configure their server.</p>" +
-        "<p><strong>The bot owner</strong> uses the token-protected console for every module, including panic mode and backups. Every feature is free for every server.</p>"],
+        "<p><strong>The server owner and extra owners</strong> additionally control owner-only modules like anti-nuke, panic mode and Warden. Every feature is free for every server.</p>"],
       ["terms", "Terms of use",
         "<p>Petalnodes is provided as-is for community management. Do not use the bot to harass members, " +
         "spam other servers, or break Discord's Terms of Service. The owner may remove the bot from a server " +
@@ -1456,7 +1659,7 @@
   var MODULE_GROUPS = [
     ["Server", [["overview", "Overview"], ["commands", "Commands"], ["profile", "Server Profile"],
                 ["bot", "Bot"], ["features", "Features"], ["settings", "Settings"], ["serverpage", "Server Page", "New"]]],
-    ["Protection", [["security", "Anti-Nuke"], ["antibetray", "Anti-Betray", "New"], ["panic", "Panic Mode", "New"],
+    ["Protection", [["security", "Security Center"], ["antibetray", "Anti-Betray", "New"], ["panic", "Panic Mode", "New"],
                     ["warden", "Warden", "New"], ["backups", "Backups"]]],
     ["Content", [["automod", "Automod"], ["imageblock", "Image Block", "New"],
                  ["welcome", "Welcome"], ["embeds", "Embeds"], ["automations", "Automations"], ["ai", "AI"]]],
@@ -1510,6 +1713,9 @@
     var found = MODULES.filter(function (m) { return m[0] === moduleId; })[0];
     if (!found) moduleId = "overview", found = MODULES[0];
     state.currentModule = moduleId;
+    state.navSeq += 1;
+    state.renderGuildId = selectedGuildId();
+    if (state.connected && state.currentGuild) rememberConsole(moduleId);
     var title = $("pageTitle");
     if (title) title.textContent = found[1];
     var nav = $("sideNav");
@@ -1530,6 +1736,7 @@
     content.innerHTML = skeletonHTML(4);
     var render = RENDERERS[moduleId] || renderOverview;
     Promise.resolve().then(function () { return render(content); }).catch(function (err) {
+      if (err && err.stale) return;
       if (state.currentModule !== moduleId) return;
       content.innerHTML = emptyHTML(err.message || "Something went wrong while loading this module.", moduleId);
       bindRetry(content);
@@ -1540,7 +1747,10 @@
       btn.addEventListener("click", function () { navigate(btn.getAttribute("data-retry")); });
     });
   }
-  function stillOn(moduleId) { return state.currentModule === moduleId; }
+  function stillOn(moduleId) {
+    return state.currentModule === moduleId &&
+      state.renderGuildId === selectedGuildId();
+  }
 
   // ------------------------------------------------------- module renderers
   function overviewCards(d) {
@@ -1649,10 +1859,29 @@
       function bulkSet(enabled){
         var cat=$("bulkCat").value;
         var rows=all.filter(function(c){return c.category===cat;});
-        Promise.all(rows.map(function(c){
-          return apiPost("/api/commands/toggle",{name:c.name,enabled:enabled}).then(function(){c.enabled=enabled;});
-        })).then(function(){ toast(cat+" commands "+(enabled?"enabled.":"disabled.")); draw(); })
-          .catch(function(e){ toast(e.message||"Bulk update failed.",true); });
+        var onBtn=$("bulkOn"), offBtn=$("bulkOff");
+        onBtn.disabled=true; offBtn.disabled=true;
+        var done=0, failed=0;
+        // Sequential, one at a time: parallel posts each re-check Discord
+        // admin rights and trip rate limits, leaving partial state.
+        var chain=Promise.resolve();
+        rows.forEach(function(c){
+          chain=chain.then(function(){
+            return apiPost("/api/commands/toggle",{name:c.name,enabled:enabled})
+              .then(function(){ c.enabled=enabled; done+=1; })
+              .catch(function(){ failed+=1; });
+          });
+        });
+        chain.then(function(){
+          onBtn.disabled=false; offBtn.disabled=false;
+          draw();
+          if (failed) {
+            toast(cat+": "+done+" command(s) "+(enabled?"enabled":"disabled")+
+              ", "+failed+" failed. The list shows the real state.", true);
+          } else {
+            toast(cat+" commands "+(enabled?"enabled.":"disabled."));
+          }
+        });
       }
       $("bulkOn").addEventListener("click",function(){bulkSet(true);});
       $("bulkOff").addEventListener("click",function(){bulkSet(false);});
@@ -1719,6 +1948,13 @@
           input.disabled = true;
           postToast("/api/features", { key: key, enabled: enabled },
             "Feature " + key + (enabled ? " enabled." : " disabled."))
+            .then(function () {
+              var card = input.closest(".card");
+              var badgeEl = card ? card.querySelector(".badge") : null;
+              if (badgeEl) {
+                badgeEl.outerHTML = badge(enabled ? "On" : "Off", enabled);
+              }
+            })
             .catch(function () { input.checked = !enabled; })
             .then(function () { input.disabled = false; });
         });
@@ -1837,10 +2073,13 @@
         ticketsHTML = tableHTML(rows, cols);
       }
       content.innerHTML = segTabsHTML("ticketTabs",[["panels","Panels"],["tickets","Tickets"]],"tickets") +
-        '<div id="ticketPanelPanels" hidden><div class="card"><h3>Ticket panels</h3>' +
-        '<p class="pn-muted">Panels members click to open a ticket. Build one here — saving posts to the bot panel endpoint; if the backend rejects it, you will see the error, never a fake success.</p>' +
-        '<div class="pn-row"><button type="button" class="btn btn-primary" id="ticketNewPanel">New panel</button>' +
-        '<button type="button" class="btn btn-ghost" id="ticketAiPanel">Build with AI</button></div>' +
+        '<div id="ticketPanelPanels" hidden><div class="card"><h3>Ticket panel</h3>' +
+        '<p class="pn-muted">The real ticket panel (with the open-ticket button) is posted by server setup into your ticket panel channel. Refreshing panels re-posts it in place and also refreshes the other plan panels.</p>' +
+        '<div class="pn-row"><button type="button" class="btn btn-primary" id="ticketRealPanel">Post / refresh real ticket panel</button></div>' +
+        '<h3 style="margin-top:22px">Info embed</h3>' +
+        '<p class="pn-muted">Post a plain information embed to a channel. This is <strong>not</strong> a ticket panel — it has no open-ticket button.</p>' +
+        '<div class="pn-row"><button type="button" class="btn btn-ghost" id="ticketNewPanel">New info embed</button>' +
+        '<button type="button" class="btn btn-ghost" id="ticketAiPanel">Draft wording</button></div>' +
         '<div id="ticketPanelDraft" style="margin-top:14px"></div></div></div>' +
         '<div id="ticketPanelTickets">' + cards + ticketsHTML + transcriptsSection(both[1]) + "</div>";
       bindSegTabs(content,"ticketTabs",function(tab){
@@ -1849,27 +2088,36 @@
       });
       function panelForm(prefill){
         prefill = prefill || {};
-        openDialog("New ticket panel",
-          '<div class="pn-field"><label>Panel title</label><input class="pn-input" id="tpTitle" value="'+esc(prefill.title||"Support")+'"></div>' +
+        openDialog("New info embed",
+          '<p class="pn-muted">A plain embed with a title and description. No ticket button is created.</p>' +
+          '<div class="pn-field"><label>Title</label><input class="pn-input" id="tpTitle" value="'+esc(prefill.title||"Support")+'"></div>' +
           '<div class="pn-field"><label>Description</label><textarea class="pn-input" id="tpDesc" rows="3">'+esc(prefill.description||"Open a ticket and staff will help you.")+"</textarea></div>" +
-          '<div class="pn-field"><label>Button label</label><input class="pn-input" id="tpButton" value="'+esc(prefill.button||"Open ticket")+'"></div>' +
-          '<div class="pn-field"><label>Channel ID</label><input class="pn-input" id="tpChannel" placeholder="Channel where the panel posts"></div>',
-          [{label:"Cancel"},{label:"Save panel",primary:true,keepOpen:true,onClick:function(){
+          '<div class="pn-field"><label>Channel ID</label><input class="pn-input" id="tpChannel" inputmode="numeric" placeholder="Channel where the embed posts"></div>',
+          [{label:"Cancel"},{label:"Post info embed",primary:true,keepOpen:true,onClick:function(){
+            var channelId=$("tpChannel").value.trim();
+            if (!/^\d{5,25}$/.test(channelId)) { toast("Enter a valid channel ID.", true); return; }
+            if (!$("tpTitle").value.trim() && !$("tpDesc").value.trim()) {
+              toast("Add a title or a description first.", true); return;
+            }
             var body={title:$("tpTitle").value.trim(),description:$("tpDesc").value.trim(),
-              button:$("tpButton").value.trim(),channel_id:$("tpChannel").value.trim()};
-            postToast("/api/panel",body,"Ticket panel saved.").then(closeDialog).catch(function(){});
+              channel_id:channelId};
+            postToast("/api/panel",body,"Info embed posted. It has no ticket button — use the real ticket panel above for that.")
+              .then(closeDialog).catch(function(){});
           }}]);
       }
+      $("ticketRealPanel").addEventListener("click",function(){
+        if (!window.confirm("Refresh server panels? The real ticket panel and plan panels will be re-posted in place.")) return;
+        postToast("/api/setup",{},"Panels refreshed — the real ticket panel is posted in your ticket panel channel.").catch(function(){});
+      });
       $("ticketNewPanel").addEventListener("click",function(){panelForm();});
       $("ticketAiPanel").addEventListener("click",function(){
-        openDialog("Build with AI",
-          '<p class="pn-muted">Describe the panel you want. This drafts the wording locally for you to review — nothing is sent anywhere until you save.</p>' +
-          '<div class="pn-field"><label>What is this panel for?</label><input class="pn-input" id="tpAiPrompt" placeholder="e.g. billing help for hosting customers"></div>',
-          [{label:"Cancel"},{label:"Draft panel",primary:true,onClick:function(){
+        openDialog("Draft wording",
+          '<p class="pn-muted">Describe the embed you want. This drafts the wording locally for you to review — nothing is sent anywhere until you post it.</p>' +
+          '<div class="pn-field"><label>What is this embed for?</label><input class="pn-input" id="tpAiPrompt" placeholder="e.g. billing help for hosting customers"></div>',
+          [{label:"Cancel"},{label:"Draft embed",primary:true,onClick:function(){
             var topic=($("tpAiPrompt").value.trim()||"support");
             panelForm({title:topic.charAt(0).toUpperCase()+topic.slice(1),
-              description:"Need help with "+topic+"? Open a ticket below and staff will be with you shortly. Please share as much detail as you can.",
-              button:"Open ticket"});
+              description:"Need help with "+topic+"? Open a ticket and staff will be with you shortly. Please share as much detail as you can."});
           }}]);
       });
       bindRetry(content);
@@ -2003,28 +2251,39 @@
         '<div class="card" style="margin-bottom:14px"><h3>Take action</h3>' +
         '<div class="pn-grid">' +
         '<div class="pn-field"><label for="modAction">Action</label><select class="pn-input" id="modAction">' +
-        ["ban", "kick", "timeout", "warn", "unban", "untimeout"].map(function (a) {
+        ["ban", "kick", "timeout", "unban"].map(function (a) {
           return '<option value="' + a + '">' + a + "</option>";
         }).join("") + "</select></div>" +
         '<div class="pn-field"><label for="modUser">User ID</label>' +
         '<input class="pn-input" id="modUser" inputmode="numeric" placeholder="Discord user ID"></div>' +
         '<div class="pn-field"><label for="modReason">Reason</label>' +
         '<input class="pn-input" id="modReason" placeholder="Reason (optional)"></div>' +
-        '<div class="pn-field"><label for="modDuration">Duration (minutes, timeout/tempban)</label>' +
-        '<input class="pn-input" id="modDuration" type="number" min="0" placeholder="e.g. 60"></div></div>' +
+        '<div class="pn-field"><label for="modDuration">Duration (minutes, timeout only)</label>' +
+        '<input class="pn-input" id="modDuration" type="number" min="1" max="40320" placeholder="e.g. 60"></div></div>' +
+        '<p class="pn-muted">Warn and remove-timeout are not available from the dashboard — use <code>!warn</code> in Discord. The server owner cannot be moderated here.</p>' +
         '<button type="button" class="btn btn-danger" id="modSubmit">Apply action</button></div>' +
         '<h3 class="pn-section-title">Cases</h3>' +
         (cases.length ? tableHTML(cases) : emptyHTML("No moderation cases found."));
       $("modSubmit").addEventListener("click", function () {
         var action = $("modAction").value;
         var userId = $("modUser").value.trim();
-        if (!userId) { toast("Enter a user ID first.", true); return; }
+        if (!/^\d{5,25}$/.test(userId)) { toast("Enter a valid Discord user ID.", true); return; }
+        var duration = null;
+        if (action === "timeout") {
+          duration = Number($("modDuration").value);
+          if (!$("modDuration").value || !isFinite(duration) ||
+              duration < 1 || duration > 40320) {
+            toast("Timeout needs a duration between 1 and 40320 minutes.", true);
+            return;
+          }
+          duration = Math.round(duration);
+        }
         if (!window.confirm("Apply " + action + " to user " + userId + "?")) return;
-        var duration = $("modDuration").value === "" ? null : Number($("modDuration").value);
-        postToast("/api/moderation/action", {
-          action: action, user_id: userId,
-          reason: $("modReason").value.trim(), duration: duration
-        }, "Action applied: " + action + ".")
+        var body = { action: action, user_id: userId,
+          reason: $("modReason").value.trim() || "Dashboard action" };
+        if (duration !== null) body.duration = duration;
+        postToast("/api/moderation/action", body,
+          "Action applied: " + action + ".")
           .then(function () { if (stillOn("moderation")) navigate("moderation"); })
           .catch(function () {});
       });
@@ -2037,9 +2296,29 @@
       '</div><p class="pn-muted">' + esc(desc) + "</p></div>";
   }
 
+  // Security Center: live protection status read from the bot API —
+  // anti-nuke/automod/captcha/raid from /api/config, panic/anti-betray/
+  // warden/image-block from their console sections. There is deliberately
+  // NO security score: each card shows the real setting the bot reported,
+  // or an honest "Unavailable" when that section did not answer.
   function renderSecurity(content) {
-    return getConfig(true).then(function (cfg) {
+    function loadSection(name) {
+      return apiGet(consolePath(name)).then(function (data) {
+        return { data: isObj(data) ? data : {} };
+      }, function (err) {
+        if (err && err.stale) throw err;
+        return { error: (err && err.message) || "Unavailable" };
+      });
+    }
+    return Promise.all([
+      getConfig(true),
+      loadSection("panic"), loadSection("antibetray"),
+      loadSection("warden"), loadSection("imageblock")
+    ]).then(function (results) {
       if (!stillOn("security")) return;
+      var cfg = results[0] || {};
+      var panicRes = results[1], betrayRes = results[2],
+          wardenRes = results[3], imageRes = results[4];
       var an = isObj(cfg.antinuke) ? cfg.antinuke : {};
       var extras = Array.isArray(an.extra_owners) ? an.extra_owners : [];
       var extraRows = extras.length ? extras.map(function (x) {
@@ -2048,7 +2327,123 @@
           '<button type="button" class="btn btn-danger btn-sm" data-extra-remove="' +
           esc(x.id) + '">Remove</button></div>';
       }).join("") : '<p class="pn-muted">No extra owners yet.</p>';
-      content.innerHTML = '<div class="pn-grid">' +
+
+      function onOff(v, onText, offText) {
+        if (v === true) return badge(onText || "On", true);
+        if (v === false) return badge(offText || "Off", false);
+        return badge("Not reported");
+      }
+      function secCard(title, moduleId, badgeHTML, bodyHTML) {
+        return '<div class="card"><div class="pn-toggle-row"><strong>' +
+          esc(title) + "</strong>" + (badgeHTML || "") + "</div>" + bodyHTML +
+          '<p style="margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" ' +
+          'data-sec-open="' + esc(moduleId) + '">Open ' + esc(title) +
+          "</button></p></div>";
+      }
+      function unavailableCard(title, moduleId, err) {
+        return secCard(title, moduleId, badge("Unavailable"),
+          '<p class="pn-muted">The bot API did not return this section, so ' +
+          "no status is shown rather than guessed.</p>" +
+          '<p class="pn-muted">' + esc(err) + "</p>");
+      }
+      function fact(label, value) {
+        return '<p class="pn-muted" style="margin:4px 0">' + esc(label) +
+          ": <strong>" + esc(value) + "</strong></p>";
+      }
+
+      var am = isObj(cfg.automod) ? cfg.automod : {};
+      var amFilters = [["antilink", "Anti-link"], ["antiinvite", "Anti-invite"],
+        ["caps", "Caps"], ["mentions", "Mention spam"], ["scam", "Scam"]]
+        .filter(function (f) { return am[f[0]] === true; })
+        .map(function (f) { return f[1]; });
+      var cards = "";
+      cards += secCard("Anti-nuke", "security", onOff(an.enabled),
+        fact("Action limit", an.limit === undefined ? "Not reported" : an.limit) +
+        fact("Attack reversal", an.restore_enabled === false ? "Off" : "On") +
+        fact("Extra owners", extras.length));
+      cards += secCard("Automod", "automod", onOff(am.enabled),
+        fact("Filters on", amFilters.length ? amFilters.join(", ") : "None reported") +
+        fact("Bad words listed",
+          Array.isArray(am.badwords) ? am.badwords.length : "Not reported"));
+      cards += secCard("Captcha & raid mode", "security",
+        onOff(cfg.raidmode, "Raid mode on", "Raid mode off"),
+        fact("Captcha verification",
+          cfg.captcha === true ? "On" : cfg.captcha === false ? "Off" : "Not reported") +
+        fact("Raid mode",
+          cfg.raidmode === true ? "On" : cfg.raidmode === false ? "Off" : "Not reported"));
+
+      if (panicRes.error) cards += unavailableCard("Panic Mode", "panic", panicRes.error);
+      else {
+        var pCfg = sectionConfig(panicRes.data, "panic");
+        var pLive = isObj(panicRes.data.live) ? panicRes.data.live : {};
+        var pHist = Array.isArray(pLive.history) ? pLive.history : [];
+        var pLast = pHist.length ? pHist[pHist.length - 1] : null;
+        cards += secCard("Panic Mode", "panic",
+          pLive.panic_on === true ? badge("Panic active", false)
+            : pLive.panic_on === false ? badge("Panic off", true)
+            : badge("State not reported"),
+          fact("Module", pCfg.enabled === true ? "Enabled"
+            : pCfg.enabled === false ? "Disabled" : "Not reported") +
+          fact("Recorded panic actions", pHist.length) +
+          (pLast ? fact("Last action",
+            (pLast.action || "—") + " · " + fmtDate(pLast.at)) : ""));
+      }
+      if (betrayRes.error) cards += unavailableCard("Anti-Betray", "antibetray", betrayRes.error);
+      else {
+        var bCfg = sectionConfig(betrayRes.data, "antibetray");
+        cards += secCard("Anti-Betray", "antibetray", onOff(bCfg.enabled),
+          fact("Response", bCfg.action || "Not reported") +
+          fact("Threshold", bCfg.threshold === undefined ? "Not reported"
+            : bCfg.threshold + " actions / " +
+              (bCfg.window_seconds === undefined ? "?" : bCfg.window_seconds) + "s") +
+          fact("Trusted users", Array.isArray(bCfg.trusted_user_ids)
+            ? bCfg.trusted_user_ids.length : "Not reported") +
+          (betrayRes.data.enforcement_note
+            ? '<p class="pn-muted">' + esc(betrayRes.data.enforcement_note) + "</p>" : ""));
+      }
+      if (wardenRes.error) cards += unavailableCard("Warden", "warden", wardenRes.error);
+      else {
+        var wCfg = sectionConfig(wardenRes.data, "warden");
+        var wLive = isObj(wardenRes.data.live) ? wardenRes.data.live : {};
+        var wGrants = Array.isArray(wLive.grants) ? wLive.grants : [];
+        var wAudit = Array.isArray(wLive.audit) ? wLive.audit : [];
+        cards += secCard("Warden", "warden", onOff(wCfg.enabled),
+          fact("Active grants", wGrants.length) +
+          fact("Audit entries reported", wAudit.length) +
+          (wAudit.length ? fact("Last audit action",
+            (wAudit[0].capability || "—") + " · " +
+            fmtDate(wAudit[0].created_at)) : ""));
+      }
+      if (imageRes.error) cards += unavailableCard("Image Block", "imageblock", imageRes.error);
+      else {
+        var iCfg = sectionConfig(imageRes.data, "imageblock");
+        var iLive = isObj(imageRes.data.live) ? imageRes.data.live : {};
+        var hits = Array.isArray(iLive.recent_blocked) ? iLive.recent_blocked : [];
+        var hitRows = hits.slice(0, 3).map(function (h) {
+          return '<p class="pn-muted" style="margin:4px 0">' +
+            esc(h.user_name || h.user_id || "Unknown") + " · " +
+            esc(h.matched || "match") + " · " + esc(h.action || "—") +
+            " · " + esc(fmtDate(h.created_at)) + "</p>";
+        }).join("");
+        cards += secCard("Image Block", "imageblock", onOff(iCfg.enabled),
+          fact("Action on match", iCfg.action || "Not reported") +
+          fact("Blocked hashes / names / URLs",
+            [iCfg.blocked_hashes, iCfg.blocked_names, iCfg.blocked_urls]
+              .map(function (v) { return Array.isArray(v) ? v.length : "?"; })
+              .join(" / ")) +
+          fact("Recent blocked reported by bot", hits.length) + hitRows);
+      }
+
+      var summaryHTML =
+        moduleHeadHTML("Security Center",
+          "Live protection status for this server, read from the bot just " +
+          "now. There is no security score — every card shows the real " +
+          "setting, or says unavailable.",
+          badge("Updated " + new Date().toLocaleTimeString("en-IN",
+            { hour: "numeric", minute: "2-digit" }))) +
+        '<div class="pn-grid">' + cards + "</div>" +
+        '<h3 class="pn-section-title">Anti-nuke settings</h3>';
+      content.innerHTML = summaryHTML + '<div class="pn-grid">' +
         '<div class="card"><div class="pn-toggle-row"><strong>Anti-nuke</strong>' +
         switchHTML('id="secAntinuke"', !!an.enabled, "Anti-nuke") + "</div>" +
         '<p class="pn-muted">Stops mass channel/role deletions and mass bans. ' +
@@ -2073,6 +2468,11 @@
         toggleCard("Captcha verification", "New members must complete captcha verification.", "secCaptcha", cfg.captcha) +
         toggleCard("Raid mode", "Locks the server down during a raid.", "secRaidmode", cfg.raidmode) +
         "</div>";
+      content.querySelectorAll("[data-sec-open]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          navigate(btn.getAttribute("data-sec-open"));
+        });
+      });
       function saveAntinuke() {
         var limit = Number($("secLimit").value) || 3;
         var body = { enabled: $("secAntinuke").checked, limit: limit,
@@ -2082,12 +2482,10 @@
             if (state.config && isObj(state.config.antinuke)) {
               Object.assign(state.config.antinuke, body);
             }
+            if (stillOn("security")) navigate("security");
           });
       }
       $("secAntinukeSave").addEventListener("click", function () { saveAntinuke().catch(function () {}); });
-      $("secAntinuke").addEventListener("change", function () {
-        saveAntinuke().catch(function () { $("secAntinuke").checked = !$("secAntinuke").checked; });
-      });
       $("secExtraAdd").addEventListener("click", function () {
         var id = $("secExtraId").value.trim();
         if (!/^\d{5,25}$/.test(id)) { toast("Enter a valid Discord user ID.", true); return; }
@@ -2116,7 +2514,10 @@
       $("secCaptcha").addEventListener("change", function () {
         var on = $("secCaptcha").checked;
         postToast("/api/config/captcha", { enabled: on }, "Captcha " + (on ? "enabled." : "disabled."))
-          .then(function () { if (state.config) state.config.captcha = on; })
+          .then(function () {
+            if (state.config) state.config.captcha = on;
+            if (stillOn("security")) navigate("security");
+          })
           .catch(function () { $("secCaptcha").checked = !on; });
       });
       $("secRaidmode").addEventListener("change", function () {
@@ -2125,7 +2526,10 @@
           $("secRaidmode").checked = false; return;
         }
         postToast("/api/config/raidmode", { enabled: on }, "Raid mode " + (on ? "enabled." : "disabled."))
-          .then(function () { if (state.config) state.config.raidmode = on; })
+          .then(function () {
+            if (state.config) state.config.raidmode = on;
+            if (stillOn("security")) navigate("security");
+          })
           .catch(function () { $("secRaidmode").checked = !on; });
       });
     });
@@ -2261,7 +2665,8 @@
       '<select class="pn-input" id="memberRestoreGuild"><option value="">Loading servers...</option></select></div>' +
       '<p><button type="button" class="btn btn-primary" id="memberRestoreBtn">Restore members</button></p>' +
       '<div id="memberRestoreResult" style="margin-top:12px"></div></div>';
-    if (!(state.user && state.user.is_owner)) {
+    var isBotOwner = !!(state.user && state.user.is_owner);
+    if (!isBotOwner) {
       var mb = $("memberRestoreBtn");
       if (mb && mb.closest(".card")) mb.closest(".card").style.display = "none";
     }
@@ -2278,12 +2683,12 @@
       if (opts.body && typeof opts.body !== "string") opts.body = JSON.stringify(opts.body);
       return fetch(path, opts).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (data) {
-          if (!res.ok) throw new Error((data && data.error) || ("Request failed (HTTP " + res.status + ")."));
+          if (!res.ok) throw new Error(((data && data.error) || ("Request failed (HTTP " + res.status + ").")) + errorRef(data));
           return data;
         });
       });
     }
-    membersFetch("/api/members?action=count").then(function (data) {
+    if (isBotOwner) membersFetch("/api/members?action=count").then(function (data) {
       var el = $("memberBackupStats");
       if (!el) return;
       var count = data.count !== undefined ? data.count
@@ -2294,7 +2699,7 @@
       if (el) el.innerHTML = statCard("Stored verified members", "Unavailable");
       toast(err.message, true);
     });
-    membersFetch("/api/members?action=guilds").then(function (data) {
+    if (isBotOwner) membersFetch("/api/members?action=guilds").then(function (data) {
       var select = $("memberRestoreGuild");
       if (!select) return;
       var rows = pickArray(data, ["guilds"]);
@@ -2338,23 +2743,71 @@
         btn.textContent = "Restore members";
       });
     });
-    // New console contract: GET /api/console/backups lists stored backups
-    // when the backend serves it; until then this stays an honest note and
-    // the existing member-backup tools above keep working as before.
+    // Console backups payload: { config, live: { server_backup,
+    // console_snapshot_exists, console_snapshot_size_bytes, database } }.
     var section = document.createElement("div");
     section.innerHTML = '<h3 class="pn-section-title">Stored backups</h3>' + skeletonHTML(2);
     content.appendChild(section);
     apiGet(consolePath("backups")).then(function (data) {
       if (!stillOn("backups") || !section.isConnected) return;
-      var rows = pickArray(data, ["backups", "items", "snapshots"]);
+      data = isObj(data) ? data : {};
+      var cfg = sectionConfig(data, "backups");
+      var live = isObj(data.live) ? data.live : {};
+      var sb = isObj(live.server_backup) ? live.server_backup : {};
+      var db = isObj(live.database) ? live.database : {};
+      var last = isObj(cfg.last_backup) ? cfg.last_backup : null;
+      var cards = '<div class="stat-grid" style="margin-bottom:14px">' +
+        statCard("Console snapshot", live.console_snapshot_exists
+          ? fmtNum(live.console_snapshot_size_bytes) + " bytes" : "None yet") +
+        statCard("Last snapshot", last && last.at ? fmtDate(last.at) : "—") +
+        statCard("Legacy server backup", sb.exists
+          ? (sb.guild_name || "Stored") +
+            (sb.matches_this_guild ? " (this server)" : " (another server)")
+          : "None") +
+        statCard("Bot database", db.exists
+          ? fmtNum(db.size_bytes) + " bytes" : "Not reported") +
+        "</div>";
       section.innerHTML = '<h3 class="pn-section-title">Stored backups</h3>' +
-        (rows.length ? tableHTML(rows)
-          : emptyHTML("The bot reports no stored backups yet. Create one with !serverbackup in Discord."));
-    }).catch(function () {
+        (data.enforcement_note
+          ? '<p class="pn-muted" style="margin-bottom:12px">' + esc(data.enforcement_note) + "</p>" : "") +
+        cards +
+        '<div class="card" style="margin-bottom:14px"><h3>Create snapshot</h3>' +
+        '<p class="pn-muted">Stores this server\'s role and channel structure on the bot. Messages are not included.</p>' +
+        '<p style="margin-top:12px"><button type="button" class="btn btn-primary" id="backupCreate">Create backup snapshot</button></p></div>' +
+        '<div class="card"><h3>Backup settings</h3><div id="backupForm">' +
+        settingsFormHTML([
+          { key: "enabled", label: "Backups enabled", type: "toggle" },
+          { key: "schedule", label: "Schedule", type: "select",
+            options: [["manual", "Manual"], ["daily", "Daily"], ["weekly", "Weekly"]],
+            help: "Stored config only — no scheduler runs this yet." },
+          { key: "retention", label: "Retention (days)", type: "number", placeholder: "7" },
+          { key: "include_roles", label: "Include roles", type: "toggle" },
+          { key: "include_channels", label: "Include channels", type: "toggle" }
+        ], cfg) + "</div></div>";
+      attachSaveBar(section, function (values) {
+        var retention = Number(values.retention);
+        if (!isFinite(retention) || retention < 1 || retention > 90) {
+          toast("Retention must be between 1 and 90 days.", true);
+          return Promise.reject(new Error("invalid retention"));
+        }
+        values.retention = Math.round(retention);
+        return postToast(consolePath("backups"), values, "Backup settings saved.");
+      });
+      $("backupCreate").addEventListener("click", function () {
+        var btn = $("backupCreate");
+        btn.disabled = true;
+        postToast(consolePath("backups"), { action: "create" },
+          "Backup snapshot created.")
+          .then(function () { if (stillOn("backups")) navigate("backups"); })
+          .catch(function () { btn.disabled = false; });
+      });
+    }).catch(function (err) {
+      if (err && err.stale) return;
       if (!stillOn("backups") || !section.isConnected) return;
       section.innerHTML = '<h3 class="pn-section-title">Stored backups</h3>' +
-        emptyHTML("Not connected yet — the bot backend for /api/console/backups did not respond. " +
-          "Server backups still work from Discord with !serverbackup.");
+        emptyHTML("Could not load stored backups. " + (err.message || "") +
+          " Server backups still work from Discord with !serverbackup.", "backups");
+      bindRetry(section);
     });
     return Promise.resolve();
   }
@@ -2464,9 +2917,9 @@
 
 
   // ------------------------------------------- new console sections
-  // Backend contract (bot.py, built separately):
-  //   GET  /botapi/api/console/{section}  -> current settings/state JSON
-  //   POST /botapi/api/console/{section}  -> save settings / run an action
+  // Backend contract (bot.py):
+  //   GET  /api/console/{section}  -> current settings/state JSON
+  //   POST /api/console/{section}  -> save settings / run an action
   // Sections: panic, antibetray, imageblock, warden, containers,
   // voicehubs, serverlog, backups. Same console proxy
   // as every other console call (apiGet/apiPost). Until the backend answers,
@@ -2517,8 +2970,14 @@
         }
         draw(content, data, save);
       }).catch(function (err) {
+        if (err && err.stale) return;
         if (!stillOn(moduleId)) return;
-        content.innerHTML = notConnectedHTML(section, title, err.message, moduleId);
+        if (err && (err.status === 401 || err.status === 403)) {
+          content.innerHTML = moduleHeadHTML(title, desc) +
+            emptyHTML(err.message, moduleId);
+        } else {
+          content.innerHTML = notConnectedHTML(section, title, err.message, moduleId);
+        }
         bindRetry(content);
       });
     };
@@ -2541,19 +3000,25 @@
           switchHTML('data-cfg-field="' + esc(f.key) + '" data-cfg-type="toggle"', !!v, f.label) + "</div>";
       }
       if (f.type === "segmented") {
+        var segOptions = f.options || [];
+        var segValue = segOptions.some(function (o) { return String(o[0]) === String(v); })
+          ? String(v) : (segOptions.length ? String(segOptions[0][0]) : "");
         return '<div class="pn-field"><label>' + esc(f.label) + '</label>' +
           '<div class="segmented" data-cfg-field="' + esc(f.key) + '" data-cfg-type="segmented" role="group" aria-label="' + esc(f.label) + '">' +
-          (f.options || []).map(function (o) {
+          segOptions.map(function (o) {
             return '<button type="button" data-seg-value="' + esc(o[0]) + '"' +
-              (String(v) === String(o[0]) ? ' class="active"' : "") + ">" + esc(o[1]) + "</button>";
+              (segValue === String(o[0]) ? ' class="active"' : "") + ">" + esc(o[1]) + "</button>";
           }).join("") + "</div>" +
           (f.help ? '<p class="pn-muted">' + esc(f.help) + "</p>" : "") + "</div>";
       }
       if (f.type === "select") {
+        var selOptions = f.options || [];
+        var selValue = selOptions.some(function (o) { return String(o[0]) === String(v); })
+          ? String(v) : (selOptions.length ? String(selOptions[0][0]) : "");
         return '<div class="pn-field"><label for="cfg-' + esc(f.key) + '">' + esc(f.label) + "</label>" +
           '<select class="pn-input" id="cfg-' + esc(f.key) + '" data-cfg-field="' + esc(f.key) + '" data-cfg-type="select">' +
-          (f.options || []).map(function (o) {
-            return '<option value="' + esc(o[0]) + '"' + (String(v) === String(o[0]) ? " selected" : "") +
+          selOptions.map(function (o) {
+            return '<option value="' + esc(o[0]) + '"' + (selValue === String(o[0]) ? " selected" : "") +
               ">" + esc(o[1]) + "</option>";
           }).join("") + "</select>" +
           (f.help ? '<p class="pn-muted">' + esc(f.help) + "</p>" : "") + "</div>";
@@ -2638,6 +3103,7 @@
       var cfg = sectionConfig(data, "panic");
       var live = isObj(data.live) ? data.live : {};
       var active = live.panic_on === true;
+      var stateKnown = live.panic_on === true || live.panic_on === false;
       var channels = Array.isArray(live.lockdown_channels) ? live.lockdown_channels : [];
       var history = Array.isArray(live.history) ? live.history.slice().reverse() : [];
       content.innerHTML =
@@ -2645,9 +3111,12 @@
           "Owner-only lockdown (server owner + extra owners). Locks chat, " +
           "commands, media, suggestions and counting, and raises verification " +
           "to Highest. Previous permissions are restored on release.",
-          badge(active ? "Panic active" : "Panic off", !active)) +
+          stateKnown ? badge(active ? "Panic active" : "Panic off", !active)
+                     : badge("State not reported here")) +
         '<div class="card" style="margin-bottom:14px"><h3>' +
-        (active ? "Server is locked down" : "Server is running normally") + "</h3>" +
+        (active ? "Server is locked down"
+          : stateKnown ? "Server is running normally"
+          : "Lockdown state is not reported for this server") + "</h3>" +
         '<p class="pn-muted">' + (live.is_home_guild
           ? (active ? "Panic mode is active. Lift it when the server is safe again."
                     : "Activating panic mode locks the channels below immediately.")
@@ -2691,35 +3160,75 @@
     "Watches trusted staff and bots for destructive actions — betrayal is caught like a raid.",
     function (content, data, save) {
       var cfg = sectionConfig(data, "antibetray");
-      var trusted = pickArray(data, ["trusted", "whitelist", "trusted_users"]);
+      var trustedIds = (Array.isArray(cfg.trusted_user_ids) ? cfg.trusted_user_ids : [])
+        .map(String);
+      var trustedRows = trustedIds.length ? trustedIds.map(function (id) {
+        return '<div class="pn-row"><span style="flex:1 1 auto">User ' + esc(id) +
+          '</span><button type="button" class="btn btn-danger btn-sm" data-ab-untrust="' +
+          esc(id) + '">Remove</button></div>';
+      }).join("") : '<p class="pn-muted">No trusted users yet.</p>';
       content.innerHTML =
         moduleHeadHTML("Anti-Betray", "Watches trusted staff and bots for destructive actions — betrayal is caught like a raid.") +
+        (data.enforcement_note
+          ? '<p class="pn-muted" style="margin-bottom:12px">' + esc(data.enforcement_note) + "</p>" : "") +
         '<div class="card" style="margin-bottom:14px"><h3>Protection</h3><div id="abForm">' +
         settingsFormHTML([
           { key: "enabled", label: "Anti-Betray enabled", type: "toggle" },
-          { key: "watch_admins", label: "Watch administrators", type: "toggle", help: "Admins are monitored too — only the owner and whitelist are exempt." },
-          { key: "watch_bots", label: "Watch other bots", type: "toggle", help: "A compromised bot gets stopped the same way." },
           { key: "threshold", label: "Destructive actions before response", type: "number", placeholder: "3" },
           { key: "window_seconds", label: "Time window (seconds)", type: "number", placeholder: "60" },
           { key: "action", label: "Response", type: "segmented",
-            options: [["alert", "Alert only"], ["strip_roles", "Strip roles"], ["ban", "Ban"]] },
-          { key: "alert_channel_id", label: "Alert channel ID", type: "text", placeholder: "Channel ID for betrayal alerts" }
+            options: [["alert_only", "Alert only"], ["warn", "Warn"],
+                      ["remove_roles", "Remove roles"], ["kick", "Kick"], ["ban", "Ban"]] },
+          { key: "alert_channel_id", label: "Alert channel ID", type: "text", placeholder: "Channel ID for betrayal alerts (optional)" }
         ], cfg) + "</div></div>" +
         '<div class="card"><h3>Trusted whitelist</h3>' +
         '<p class="pn-muted">Whitelisted users are never flagged. Keep this list as small as possible.</p>' +
-        (trusted.length ? tableHTML(trusted) : emptyHTML("No trusted users returned by the bot.")) +
-        '<div class="pn-row" style="margin-top:14px"><input class="pn-input" id="abTrustId" placeholder="User ID to trust" style="flex:1 1 220px;width:auto">' +
+        trustedRows +
+        '<div class="pn-row" style="margin-top:14px"><input class="pn-input" id="abTrustId" inputmode="numeric" placeholder="User ID to trust" style="flex:1 1 220px;width:auto">' +
         '<button type="button" class="btn btn-primary" id="abTrustAdd">Add trusted</button></div></div>';
-      attachSaveBar(content, function (values) { return save(values, "Anti-Betray settings saved."); });
+      attachSaveBar(content, function (values) {
+        var threshold = Number(values.threshold);
+        var windowSeconds = Number(values.window_seconds);
+        if (!isFinite(threshold) || threshold < 1 || threshold > 100) {
+          toast("Threshold must be between 1 and 100.", true);
+          return Promise.reject(new Error("invalid threshold"));
+        }
+        if (!isFinite(windowSeconds) || windowSeconds < 5 || windowSeconds > 86400) {
+          toast("Time window must be between 5 and 86400 seconds.", true);
+          return Promise.reject(new Error("invalid window"));
+        }
+        values.threshold = Math.round(threshold);
+        values.window_seconds = Math.round(windowSeconds);
+        if (values.alert_channel_id && !/^\d{5,25}$/.test(values.alert_channel_id)) {
+          toast("Alert channel must be a valid channel ID, or empty.", true);
+          return Promise.reject(new Error("invalid channel"));
+        }
+        values.alert_channel_id = values.alert_channel_id || null;
+        return save(values, "Anti-Betray settings saved.");
+      });
       $("abTrustAdd").addEventListener("click", function () {
         var id = $("abTrustId").value.trim();
         if (!/^\d{5,25}$/.test(id)) { toast("Enter a valid Discord user ID.", true); return; }
+        if (trustedIds.indexOf(id) !== -1) { toast("That user is already trusted.", true); return; }
         confirmDialog("Trust this user?", "User " + id + " will be exempt from Anti-Betray checks.",
           "Add trusted", function () {
-            save({ action: "add_trusted", user_id: id }, "Trusted user added.")
+            save({ trusted_user_ids: trustedIds.concat([id]) }, "Trusted user added.")
               .then(function () { if (stillOn("antibetray")) navigate("antibetray"); })
               .catch(function () {});
           });
+      });
+      content.querySelectorAll("[data-ab-untrust]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-ab-untrust");
+          confirmDialog("Remove trusted user?",
+            "User " + id + " will be watched by Anti-Betray again.",
+            "Remove", function () {
+              save({ trusted_user_ids: trustedIds.filter(function (x) { return x !== id; }) },
+                "Trusted user removed.")
+                .then(function () { if (stillOn("antibetray")) navigate("antibetray"); })
+                .catch(function () {});
+            }, true);
+        });
       });
     });
 
@@ -2863,76 +3372,119 @@
     "Join-to-create voice channels that clean themselves up.",
     function (content, data, save) {
       var cfg = sectionConfig(data, "voicehubs");
-      var hubs = pickArray(data, ["hubs", "active_hubs", "channels"]);
+      var live = isObj(data.live) ? data.live : {};
+      var tempChannels = Array.isArray(live.temp_channels) ? live.temp_channels : [];
+      var voiceChannels = Array.isArray(live.voice_channels) ? live.voice_channels : [];
+      var categories = Array.isArray(live.categories) ? live.categories : [];
+      var formCfg = Object.assign({}, cfg);
+      if (!formCfg.lobby_channel_id && live.lobby && live.lobby.id) {
+        formCfg.lobby_channel_id = live.lobby.id;
+      }
+      function channelField(key, label, rows, emptyLabel, help) {
+        if (rows.length) {
+          return { key: key, label: label, type: "select", help: help,
+            options: [["", emptyLabel]].concat(rows.map(function (c) {
+              return [String(c.id), c.name];
+            })) };
+        }
+        return { key: key, label: label + " (ID)", type: "text", help: help,
+          placeholder: "Discord channel ID" };
+      }
       content.innerHTML =
         moduleHeadHTML("Voice Hubs", "Join-to-create voice channels that clean themselves up.") +
-        segTabsHTML("vhTabs",[["hubs","Hubs"],["live","Live"],["memory","Member memory"]],"hubs") +
-        '<div id="vhPanelHubs"><div class="card"><h3>Create / configure hub</h3><div id="vhForm">' +
+        (data.enforcement_note
+          ? '<p class="pn-muted" style="margin-bottom:12px">' + esc(data.enforcement_note) + "</p>" : "") +
+        segTabsHTML("vhTabs",[["hubs","Hub"],["live","Live"]],"hubs") +
+        '<div id="vhPanelHubs"><div class="card"><h3>Join-to-create hub</h3><div id="vhForm">' +
         settingsFormHTML([
-          { key: "enabled", label: "Voice Hubs enabled", type: "toggle" },
-          { key: "hub_channel_id", label: "Hub channel ID", type: "text", placeholder: "Voice channel members join to create their own" },
-          { key: "category_id", label: "Category ID", type: "text", placeholder: "Category where created channels live" },
-          { key: "name_template", label: "Channel name template", type: "text", placeholder: "{user}'s lounge" },
-          { key: "user_limit", label: "Default user limit (0 = unlimited)", type: "number", placeholder: "0" },
-          { key: "auto_delete", label: "Delete when empty", type: "toggle" },
-          { key: "owner_controls", label: "Owner can lock / rename", type: "toggle" }
-        ], cfg) + "</div></div></div>" +
-        '<div id="vhPanelLive" hidden>' + listSectionHTML("Live hubs", hubs, "No active voice hubs right now.") + "</div>" +
-        '<div id="vhPanelMemory" hidden><div class="card"><h3>Member memory</h3>' +
-        '<p class="pn-muted">Remember each member\'s last channel name and limit. Config-only until the bot backend enforces it.</p>' +
-        '<div id="vhMemoryForm">' + settingsFormHTML([
-          { key: "remember_name", label: "Remember channel name", type: "toggle" },
-          { key: "remember_limit", label: "Remember user limit", type: "toggle" },
-          { key: "remember_lock", label: "Remember lock state", type: "toggle" }
-        ], cfg) + "</div></div></div>";
+          { key: "enabled", label: "Voice Hubs enabled", type: "toggle",
+            help: "Turning this off stops new temp channels being created." },
+          channelField("lobby_channel_id", "Lobby voice channel", voiceChannels,
+            "No lobby set",
+            "Members join this voice channel to get their own temp channel. Saving a lobby switches the hub on."),
+          channelField("category_id", "Category for temp channels", categories,
+            "Same category as lobby", ""),
+          { key: "name_template", label: "Channel name template", type: "text", placeholder: "{user}'s VC" },
+          { key: "default_user_limit", label: "Default user limit (0 = unlimited)", type: "number", placeholder: "0" }
+        ], formCfg) + "</div></div></div>" +
+        '<div id="vhPanelLive" hidden>' +
+        listSectionHTML("Live temp channels", tempChannels.map(function (c) {
+          return { channel: c.name, owner: c.owner_name || c.owner_id || "—",
+                   members: c.member_count, limit: c.user_limit || "∞",
+                   created: c.created_at };
+        }), "No active temp voice channels right now.") + "</div>";
       bindSegTabs(content,"vhTabs",function(tab){
-        ["Hubs","Live","Memory"].forEach(function(n){
+        ["Hubs","Live"].forEach(function(n){
           var el=$("vhPanel"+n); if(el) el.hidden=n.toLowerCase()!==tab;
         });
       });
-      attachSaveBar(content, function (values) { return save(values, "Voice Hub settings saved."); });
+      attachSaveBar(content, function (values) {
+        var limit = Number(values.default_user_limit);
+        if (!isFinite(limit) || limit < 0 || limit > 99) {
+          toast("Default user limit must be between 0 and 99.", true);
+          return Promise.reject(new Error("invalid limit"));
+        }
+        values.default_user_limit = Math.round(limit);
+        ["lobby_channel_id", "category_id"].forEach(function (key) {
+          if (values[key] && !/^\d{5,25}$/.test(String(values[key]))) {
+            values[key] = null;
+          } else {
+            values[key] = values[key] ? String(values[key]) : null;
+          }
+        });
+        if (!values.name_template) values.name_template = "{user}'s VC";
+        return save(values, "Voice Hub settings saved.");
+      });
     });
 
   var renderServerlog = consoleModule("serverlog", "serverlog", "Server Log",
     "Every important server event, written to one channel and listed here.",
     function (content, data, save) {
       var cfg = sectionConfig(data, "serverlog");
-      var events = isObj(cfg.events) ? cfg.events : cfg;
-      var entries = pickArray(data, ["entries", "logs", "recent"]);
-      var eventCats = [
-        ["message_delete", "Message deleted"], ["message_edit", "Message edited"],
-        ["member_join", "Member joined"], ["member_leave", "Member left"],
-        ["member_ban", "Member banned"], ["member_kick", "Member kicked"],
-        ["role_update", "Roles changed"], ["channel_update", "Channels changed"],
-        ["voice_update", "Voice activity"], ["invite_create", "Invite created"],
-        ["mod_action", "Moderation actions"]
-      ];
-      var eventFields = eventCats.map(function (e) { return { key: "event_" + e[0], label: e[1], type: "toggle" }; });
-      var flat = Object.assign({}, cfg);
-      eventFields.forEach(function (f) {
-        var raw = f.key.replace(/^event_/, "");
-        if (flat[f.key] === undefined) flat[f.key] = events[raw];
+      var events = isObj(cfg.events) ? cfg.events : {};
+      var live = isObj(data.live) ? data.live : {};
+      var logChannels = isObj(live.log_channels) ? live.log_channels : {};
+      var channelRows = Object.keys(logChannels).map(function (key) {
+        var ch = logChannels[key];
+        return { log: key, channel: ch ? "#" + ch.name : "Not set" };
       });
+      // Event keys exactly as the bot stores them.
+      var eventCats = [
+        ["member_join", "Member joined"], ["member_leave", "Member left"],
+        ["message_delete", "Message deleted"], ["message_edit", "Message edited"],
+        ["ban", "Member banned"], ["kick", "Member kicked"],
+        ["timeout", "Member timed out"], ["role_change", "Roles changed"],
+        ["channel_change", "Channels changed"], ["voice_state", "Voice activity"]
+      ];
+      var flat = Object.assign({}, cfg);
+      eventCats.forEach(function (e) { flat["event_" + e[0]] = events[e[0]]; });
       content.innerHTML =
         moduleHeadHTML("Server Log", "Every important server event, written to one channel and listed here.") +
+        (data.enforcement_note
+          ? '<p class="pn-muted" style="margin-bottom:12px">' + esc(data.enforcement_note) + "</p>" : "") +
         '<div class="card"><h3>Logging</h3><div id="slForm">' +
         settingsFormHTML([
           { key: "enabled", label: "Server Log enabled", type: "toggle" },
-          { key: "log_channel_id", label: "Log channel ID", type: "text", placeholder: "Channel ID where logs are posted" }
+          { key: "channel_id", label: "Log channel ID", type: "text", placeholder: "Channel ID where logs are posted (optional)" }
         ], flat) + '</div></div><h3 class="pn-section-title">Event categories</h3><div class="log-cat-grid">' +
         eventCats.map(function(e){
           return '<div class="card"><div class="pn-toggle-row"><strong>'+esc(e[1])+"</strong>" +
             switchHTML('data-cfg-field="event_'+esc(e[0])+'" data-cfg-type="toggle"', !!flat["event_"+e[0]], e[1]) +
-            '</div><div class="pn-field" style="margin-top:10px"><label>Channel ID (optional)</label>' +
-            '<input class="pn-input" data-cfg-field="channel_'+esc(e[0])+'" data-cfg-type="text" placeholder="Defaults to log channel" value="'+esc(flat["channel_"+e[0]]||"")+'"></div></div>';
+            "</div></div>";
         }).join("") + "</div>" +
-        listSectionHTML("Recent entries", entries, "No log entries returned yet.");
+        listSectionHTML("Current log channels", channelRows,
+          "The bot did not report any log channels for this server.");
       attachSaveBar(content, function (values) {
         var ev = {};
         Object.keys(values).forEach(function (k) {
           if (k.indexOf("event_") === 0) { ev[k.replace(/^event_/, "")] = values[k]; delete values[k]; }
         });
         values.events = ev;
+        if (values.channel_id && !/^\d{5,25}$/.test(values.channel_id)) {
+          toast("Log channel must be a valid channel ID, or empty.", true);
+          return Promise.reject(new Error("invalid channel"));
+        }
+        values.channel_id = values.channel_id || null;
         return save(values, "Server Log settings saved.");
       });
     });
@@ -2946,6 +3498,7 @@
       if (!stillOn("containers")) return;
       drawContainers(content, isObj(data) ? data : {}, true);
     }).catch(function (err) {
+      if (err && err.stale) return;
       if (!stillOn("containers")) return;
       drawContainers(content, {}, false, err.message);
     });
@@ -3014,6 +3567,7 @@
       '<button type="button" class="btn btn-ghost" id="contCopy">Copy JSON</button></div></div>' +
       '<div><h3 class="pn-section-title" style="margin-top:0">Live preview</h3>' +
       '<div class="discord-preview" id="contPreview"></div>' +
+      '<p class="pn-muted" style="margin-top:8px">Preview note: button blocks are sent as plain [label] text in the embed — Discord does not get a real clickable button from this builder.</p>' +
       (saved.length ? listSectionHTML("Saved message containers", saved.map(function (x) {
         return { name: x.name || "Untitled",
                  blocks: Array.isArray(x.blocks) ? x.blocks.length : 0,
@@ -3194,6 +3748,7 @@
       if (!stillOn("music")) return;
       drawMusic(content, isObj(data) ? data : {});
     }).catch(function (err) {
+      if (err && err.stale) return;
       if (!stillOn("music")) return;
       content.innerHTML = moduleHeadHTML("Music",
         "Play and control music in your voice channels.") +
@@ -3359,6 +3914,7 @@
       if (!stillOn("serverpage")) return;
       drawServerPage(content, isObj(data) ? data : {});
     }).catch(function (err) {
+      if (err && err.stale) return;
       if (!stillOn("serverpage")) return;
       content.innerHTML = moduleHeadHTML("Server Page",
         "Your server's public Discord web page.") +
@@ -3468,9 +4024,11 @@
       content.innerHTML = moduleHeadHTML("Roles","Automatic roles — on join, in voice, and by keyword.") +
         segTabsHTML("roleTabs",[["join","On join"],["voice","In voice"],["keyword","By keyword"],["all","All roles"]],"join") +
         '<div id="rolePanelJoin"><div class="card"><h3>Auto-role on join</h3>' +
-        '<p class="pn-muted">Role given to every new member. Saving uses the bot config endpoint.</p>' +
-        '<div class="pn-row"><select class="pn-input" id="roleJoinSelect" style="flex:1 1 220px;width:auto">'+roleOptions()+'</select>' +
-        '<button type="button" class="btn btn-primary" id="roleJoinSave">Save auto-role</button></div></div></div>' +
+        '<p class="pn-muted">Auto-roles are set in Discord with <code>!autorole add @role</code> and ' +
+        '<code>!autorole remove @role</code> (list them with <code>!autorole</code>). ' +
+        'The bot has no dashboard endpoint for this yet, so there is no save button here pretending otherwise. ' +
+        'Roles below are this server\'s roles for reference.</p>' +
+        '<div class="pn-row"><select class="pn-input" id="roleJoinSelect" style="flex:1 1 220px;width:auto">'+roleOptions()+'</select></div></div></div>' +
         '<div id="rolePanelVoice" hidden><div class="card"><h3>Role while in voice</h3>' +
         '<p class="pn-muted">Config-only right now — the bot backend does not enforce voice roles yet.</p>' +
         '<select class="pn-input" disabled>'+roleOptions()+'</select></div></div>' +
@@ -3483,9 +4041,6 @@
         ["Join","Voice","Keyword","All"].forEach(function(n){
           var el=$("rolePanel"+n); if(el) el.hidden=n.toLowerCase()!==tab;
         });
-      });
-      $("roleJoinSave").addEventListener("click",function(){
-        postToast("/api/config/autorole",{role_id:$("roleJoinSelect").value},"Auto-role saved.").catch(function(){});
       });
     });
   }
@@ -3657,7 +4212,11 @@
     list.querySelectorAll("[data-palette-module]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         closePalette();
-        if (!state.connected) { window.location.hash = "control"; return; }
+        if (!state.connected) {
+          state.pendingModule = btn.getAttribute("data-palette-module");
+          window.location.hash = "servers";
+          return;
+        }
         showView("app");
         navigate(btn.getAttribute("data-palette-module"));
       });
@@ -3820,7 +4379,11 @@
           var target = matches[state.paletteIndex] || matches[0];
           if (!target) return;
           closePalette();
-          if (!state.connected) { window.location.hash = "control"; return; }
+          if (!state.connected) {
+            state.pendingModule = target[0];
+            window.location.hash = "servers";
+            return;
+          }
           showView("app");
           navigate(target[0]);
         } else if (e.key === "Escape") {

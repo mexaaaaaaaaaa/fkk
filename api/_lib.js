@@ -9,11 +9,21 @@ const crypto = require("crypto");
 
 const SESSION_COOKIE = "pn_session";
 const OAUTH_COOKIE = "pn_oauth";
-const SESSION_MAX_AGE = 7 * 24 * 60 * 60; // 7 days, seconds
+const SESSION_MAX_AGE = 7 * 24 * 60 * 60; // 7 days, seconds (absolute cap)
 const OAUTH_MAX_AGE = 10 * 60; // 10 minutes, seconds
 const DISCORD_API = "https://discord.com/api/v10";
+// A weak SESSION_SECRET is offline-brute-forceable from one captured
+// cookie, so refuse to seal/unseal with anything shorter than 32 chars.
+// Deploy note: SESSION_SECRET must be >=32 random characters or login
+// fails closed with a configuration error (by design).
+const MIN_SESSION_SECRET_LENGTH = 32;
 
 function botApiUrl() {
+  // NOTE (external dependency): the bot API origin is plain HTTP today.
+  // The dashboard token and member tokens cross it in clear text until
+  // the bot is put behind HTTPS or a private tunnel. That fix lives on
+  // the bot/hosting side; set BOT_API_URL to the https:// origin once
+  // it exists and this code needs no change.
   return (process.env.BOT_API_URL || "http://us1.rackyard.cloud:1189").replace(/\/+$/, "");
 }
 
@@ -46,8 +56,25 @@ function parseCookies(req) {
   return out;
 }
 
+// Cookies are __Host- prefixed (Secure + Path=/ + no Domain, so a
+// subdomain cannot plant/shadow them) except in explicit local dev mode.
+// Secure is set even on localhost (a trustworthy origin) so a spoofed
+// Host header can never downgrade the cookie to plain HTTP.
+function devInsecureCookies(req) {
+  return process.env.PN_DEV_INSECURE_COOKIES === "1" &&
+    isLocalHost(requestOrigin(req).host);
+}
+function cookieName(req, base) {
+  return devInsecureCookies(req) ? base : "__Host-" + base;
+}
+function getCookie(req, base) {
+  const cookies = parseCookies(req);
+  // Prefer the __Host- cookie; accept the legacy plain name so sessions
+  // issued before this change survive one deploy.
+  if (cookies["__Host-" + base]) return cookies["__Host-" + base];
+  return cookies[base] || "";
+}
 function cookieString(req, name, value, maxAge) {
-  const { proto } = requestOrigin(req);
   const parts = [
     name + "=" + encodeURIComponent(value),
     "Path=/",
@@ -55,7 +82,7 @@ function cookieString(req, name, value, maxAge) {
     "SameSite=Lax",
     "Max-Age=" + maxAge
   ];
-  if (!isLocalHost(requestOrigin(req).host)) parts.push("Secure");
+  if (!devInsecureCookies(req)) parts.push("Secure");
   return parts.join("; ");
 }
 
@@ -63,6 +90,10 @@ function setCookie(res, cookie) {
   const prev = res.getHeader("Set-Cookie");
   if (!prev) res.setHeader("Set-Cookie", cookie);
   else res.setHeader("Set-Cookie", [].concat(prev, cookie));
+}
+function clearCookieBothNames(req, res, base) {
+  setCookie(res, cookieString(req, "__Host-" + base, "", 0));
+  setCookie(res, cookieString(req, base, "", 0));
 }
 
 const MAX_BODY_BYTES = 512 * 1024;
@@ -103,12 +134,43 @@ function readJsonBody(req) {
   });
 }
 
-function sendJson(res, status, obj) {
+// State-changing JSON endpoints require a JSON content type. A cross-site
+// HTML form cannot send application/json without a CORS preflight, so
+// this is defence-in-depth behind the Origin check.
+function jsonContentTypeOk(req) {
+  const ct = String(req.headers["content-type"] || "").toLowerCase();
+  return ct.startsWith("application/json");
+}
+
+function sendJson(res, status, obj, cacheControl) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Cache-Control", cacheControl || "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.end(JSON.stringify(obj));
+}
+
+// ------------------------------------------------------------ error handling
+// Every error response carries a short error_id the user can quote; the
+// detail (status, upstream message) is logged server-side under the same
+// id. The client only ever sees a generic, safe message — never a stack,
+// an upstream body, or anything token-shaped.
+function errorId() {
+  return crypto.randomBytes(6).toString("hex");
+}
+function redactForLog(value) {
+  return String(value === null || value === undefined ? "" : value)
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]")
+    .slice(0, 500);
+}
+function sendError(res, status, message, detail) {
+  const id = errorId();
+  if (status >= 500 || detail) {
+    console.error("[" + id + "] HTTP " + status + " " +
+      redactForLog(detail || message));
+  }
+  return sendJson(res, status, { error: message, error_id: id });
 }
 
 function redirect(res, location) {
@@ -118,41 +180,117 @@ function redirect(res, location) {
   res.end();
 }
 
+// ------------------------------------------------------------------ CSRF
+// State-changing requests rely on the session cookie, so verify the
+// request really came from this site: an Origin header, when present,
+// must match our own origin, and Sec-Fetch-Site must not say cross-site
+// or same-site (a sibling subdomain). Requests with neither header
+// (non-browser clients) are left to the session + JSON content-type
+// checks. SameSite=Lax already blocks classic cross-site POSTs.
+function csrfOk(req) {
+  const origin = req.headers.origin;
+  if (origin) return origin === requestOrigin(req).origin;
+  const site = String(req.headers["sec-fetch-site"] || "").toLowerCase();
+  if (site && site !== "same-origin" && site !== "none") return false;
+  return true;
+}
+
+// ------------------------------------------------------------ rate limit
+// Basic per-instance token bucket (serverless instances each keep their
+// own map, so this is a brake, not a hard quota). Keyed by caller id
+// when known, else by client IP.
+const rateBuckets = new Map();
+function clientIp(req) {
+  // x-real-ip is set by the platform edge; x-forwarded-for is the fallback.
+  const real = String(req.headers["x-real-ip"] || "").split(",")[0].trim();
+  if (real) return real;
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return fwd || (req.socket && req.socket.remoteAddress) || "unknown";
+}
+function rateLimitOk(req, bucket, limit, windowMs, callerId) {
+  const key = bucket + ":" + (callerId || clientIp(req));
+  const now = Date.now();
+  let entry = rateBuckets.get(key);
+  if (!entry || now >= entry.resetAt) {
+    entry = { count: 0, resetAt: now + windowMs };
+    rateBuckets.set(key, entry);
+    if (rateBuckets.size > 5000) {
+      for (const [k, v] of rateBuckets) if (now >= v.resetAt) rateBuckets.delete(k);
+    }
+  }
+  entry.count += 1;
+  if (entry.count > limit) {
+    req._rateRetryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+    return false;
+  }
+  return true;
+}
+function tooMany(res, req) {
+  if (req && req._rateRetryAfter) {
+    res.setHeader("Retry-After", String(req._rateRetryAfter));
+  }
+  return sendError(res, 429, "Too many requests. Please wait a moment and try again.");
+}
+
 // ------------------------------------------------- encrypted + signed token
-// Format: base64url(iv | authTag | ciphertext) + "." + base64url(hmac)
-// Encryption: AES-256-GCM with key = SHA-256(SESSION_SECRET).
-// Signature:  HMAC-SHA256(SESSION_SECRET) over the encrypted part.
+// v2 format: "v2." + base64url(iv | authTag | ciphertext) + "." + base64url(hmac)
+// Encryption and MAC keys are derived separately via HKDF from
+// SESSION_SECRET. Legacy v1 tokens (SHA-256 key, same secret for HMAC)
+// are still accepted on read so live sessions survive the upgrade; every
+// new seal is v2.
 function sessionSecret() {
   return process.env.SESSION_SECRET || "";
+}
+function sessionSecretOk() {
+  return sessionSecret().length >= MIN_SESSION_SECRET_LENGTH;
+}
+function derivedKeys(secret) {
+  const salt = Buffer.from("petalnodes-session-v2", "utf8");
+  return {
+    enc: Buffer.from(crypto.hkdfSync("sha256", secret, salt,
+      Buffer.from("encryption", "utf8"), 32)),
+    mac: Buffer.from(crypto.hkdfSync("sha256", secret, salt,
+      Buffer.from("mac", "utf8"), 32))
+  };
 }
 
 function seal(payload) {
   const secret = sessionSecret();
-  if (!secret) throw new Error("SESSION_SECRET is not configured");
-  const key = crypto.createHash("sha256").update(secret).digest();
+  if (!sessionSecretOk()) {
+    throw new Error("SESSION_SECRET is not configured (needs >= " +
+      MIN_SESSION_SECRET_LENGTH + " characters)");
+  }
+  const keys = derivedKeys(secret);
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const cipher = crypto.createCipheriv("aes-256-gcm", keys.enc, iv);
   const enc = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
   const body = Buffer.concat([iv, cipher.getAuthTag(), enc]).toString("base64url");
-  const sig = crypto.createHmac("sha256", secret).update(body).digest("base64url");
-  return body + "." + sig;
+  const sig = crypto.createHmac("sha256", keys.mac).update(body).digest("base64url");
+  return "v2." + body + "." + sig;
 }
 
 function unseal(token) {
   const secret = sessionSecret();
-  if (!secret || !token || typeof token !== "string") return null;
-  const dot = token.lastIndexOf(".");
+  if (!sessionSecretOk() || !token || typeof token !== "string") return null;
+  let version = 1;
+  let rest = token;
+  if (rest.startsWith("v2.")) { version = 2; rest = rest.slice(3); }
+  const dot = rest.lastIndexOf(".");
   if (dot <= 0) return null;
-  const body = token.slice(0, dot);
-  const sig = token.slice(dot + 1);
-  const expected = crypto.createHmac("sha256", secret).update(body).digest("base64url");
+  const body = rest.slice(0, dot);
+  const sig = rest.slice(dot + 1);
+  const keys = version === 2 ? derivedKeys(secret) : null;
+  const macKey = version === 2 ? keys.mac : secret;
+  const expected = crypto.createHmac("sha256", macKey).update(body).digest("base64url");
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const raw = Buffer.from(body, "base64url");
-    const key = crypto.createHash("sha256").update(secret).digest();
-    const decipher = crypto.createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12));
+    const encKey = version === 2
+      ? keys.enc
+      : crypto.createHash("sha256").update(secret).digest();
+    const decipher = crypto.createDecipheriv("aes-256-gcm", encKey, raw.subarray(0, 12));
     decipher.setAuthTag(raw.subarray(12, 28));
     const plain = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]);
     return JSON.parse(plain.toString("utf8"));
@@ -162,28 +300,151 @@ function unseal(token) {
 }
 
 // ------------------------------------------------------------------ session
-// Session payload: { uid, username, avatar, at, rt, exp }
+// Session payload: { uid, username, avatar, at, rt, iat, exp, at_exp, jti }
 // at/rt are the Discord access/refresh tokens. They stay server-side only.
+// exp is the absolute 7-day cap from login; at_exp is when the Discord
+// access token itself expires (refreshed + cookie rotated before then).
+const revokedJtis = new Map(); // jti -> exp (per-instance brake; see logout)
 function getSession(req) {
-  const cookies = parseCookies(req);
-  const data = unseal(cookies[SESSION_COOKIE]);
+  const data = unseal(getCookie(req, SESSION_COOKIE));
   if (!data || !isSnowflake(String(data.uid || "")) || !data.at) return null;
   if (!data.exp || Date.now() > data.exp) return null;
+  if (data.iat) {
+    // No session may outlive the absolute cap, even if a future bug
+    // seals a longer exp; a far-future iat is not one of ours.
+    if (data.exp - data.iat > SESSION_MAX_AGE * 1000 + 60 * 1000) return null;
+    if (data.iat > Date.now() + 5 * 60 * 1000) return null;
+  }
+  if (data.jti && revokedJtis.has(String(data.jti))) return null;
   return data;
 }
 
 function setSessionCookie(req, res, session) {
-  setCookie(res, cookieString(req, SESSION_COOKIE, seal(session), SESSION_MAX_AGE));
+  setCookie(res, cookieString(req, cookieName(req, SESSION_COOKIE),
+    seal(session), SESSION_MAX_AGE));
 }
 
 function clearSessionCookie(req, res) {
-  setCookie(res, cookieString(req, SESSION_COOKIE, "", 0));
+  clearCookieBothNames(req, res, SESSION_COOKIE);
+}
+function clearOAuthCookie(req, res) {
+  clearCookieBothNames(req, res, OAUTH_COOKIE);
+}
+
+// Rotate the Discord tokens before the access token expires: refresh
+// grant, new cookie with a fresh jti, old jti denylisted on this
+// instance. The absolute exp from login never moves. A hard failure
+// (invalid_grant) means the session is really dead -> null. A transient
+// Discord failure keeps the current session; the next request retries.
+const refreshInflight = new Map();
+async function refreshSessionIfNeeded(req, res, session) {
+  if (!session.at_exp || !session.rt) return session; // legacy cookie
+  if (Date.now() < session.at_exp - 5 * 60 * 1000) return session;
+  const clientId = process.env.DISCORD_CLIENT_ID;
+  const clientSecret = process.env.DISCORD_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return session;
+  const key = String(session.jti || session.uid);
+  if (!refreshInflight.has(key)) {
+    refreshInflight.set(key, (async () => {
+      const tokenRes = await fetchWithTimeout(DISCORD_API + "/oauth2/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: "refresh_token",
+          refresh_token: session.rt
+        })
+      }, 10000);
+      const data = await tokenRes.json().catch(() => null);
+      return { status: tokenRes.status, ok: tokenRes.ok, data };
+    })().catch((err) => ({ status: 0, ok: false, data: null, err })));
+  }
+  let result;
+  try { result = await refreshInflight.get(key); }
+  finally { refreshInflight.delete(key); }
+  if (result.ok && result.data && result.data.access_token) {
+    const rotated = Object.assign({}, session, {
+      at: result.data.access_token,
+      rt: result.data.refresh_token || session.rt,
+      at_exp: Date.now() +
+        Math.min(Math.max(Number(result.data.expires_in) || 3600, 60), 30 * 24 * 3600) * 1000,
+      jti: crypto.randomBytes(16).toString("hex")
+    });
+    if (session.jti) revokedJtis.set(String(session.jti), session.exp);
+    try { setSessionCookie(req, res, rotated); } catch (e) { return session; }
+    return rotated;
+  }
+  if (result.status === 400 || result.status === 401) {
+    if (session.jti) revokedJtis.set(String(session.jti), session.exp);
+    clearSessionCookie(req, res);
+    return null;
+  }
+  console.error("Discord token refresh deferred, status", result.status);
+  return session;
+}
+
+// Auth gate for API handlers: session present (and refreshed/rotated if
+// due), else a 401 has already been sent and null is returned.
+async function requireSession(req, res) {
+  const session = getSession(req);
+  if (!session) {
+    sendError(res, 401, "Please log in with Discord first.");
+    return null;
+  }
+  const live = await refreshSessionIfNeeded(req, res, session);
+  if (!live) {
+    sendError(res, 401, "Your Discord session has ended. Please log in again.");
+    return null;
+  }
+  return live;
+}
+
+// Logout invalidation: denylist this session id on this instance AND
+// revoke the Discord access+refresh tokens, so a copied cookie is
+// useless everywhere (its token fails Discord guild checks). Returns
+// true only when Discord confirmed revocation of every token held.
+async function revokeSession(session) {
+  if (!session) return false;
+  if (session.jti) {
+    revokedJtis.set(String(session.jti), session.exp || Date.now() + SESSION_MAX_AGE * 1000);
+    if (revokedJtis.size > 5000) {
+      const now = Date.now();
+      for (const [k, v] of revokedJtis) if (now > v) revokedJtis.delete(k);
+    }
+  }
+  const clientId = process.env.DISCORD_CLIENT_ID;
+  const clientSecret = process.env.DISCORD_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return false;
+  const tokens = [
+    [session.at, "access_token"],
+    [session.rt, "refresh_token"]
+  ].filter((t) => t[0]);
+  let allOk = tokens.length > 0;
+  for (const [token, hint] of tokens) {
+    try {
+      const r = await fetchWithTimeout(DISCORD_API + "/oauth2/token/revoke", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          token,
+          token_type_hint: hint
+        })
+      }, 8000);
+      if (!r.ok) allOk = false;
+    } catch (e) {
+      allOk = false;
+    }
+  }
+  return allOk;
 }
 
 // ------------------------------------------------------------------ Discord
-async function fetchWithTimeout(url, options) {
+async function fetchWithTimeout(url, options, timeoutMs) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs || 15000);
   try {
     return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
   } finally {
@@ -200,18 +461,42 @@ async function discordFetch(path, accessToken) {
 }
 
 // Guilds where the user has ADMINISTRATOR (0x8) or MANAGE_GUILD (0x20).
+// Every proxied console call re-checks admin rights, so cache the guild
+// list briefly (keyed by a hash of the access token, never the token
+// itself) and dedupe in-flight calls — otherwise bulk actions burn
+// Discord's rate limit and surface as 429/502s.
+const ADMIN_GUILDS_TTL_MS = 60 * 1000;
+const adminGuildsCache = new Map(); // tokenHash -> { exp, guilds }
+const adminGuildsInflight = new Map(); // tokenHash -> Promise
 async function fetchAdminGuilds(accessToken) {
-  const { ok, status, data } = await discordFetch("/users/@me/guilds", accessToken);
-  if (!ok || !Array.isArray(data)) {
-    const err = new Error("Could not load your Discord servers.");
-    err.status = status === 401 ? 401 : 502;
-    throw err;
-  }
-  return data.filter((g) => {
-    let perms;
-    try { perms = BigInt(g.permissions || "0"); } catch (e) { return false; }
-    return (perms & 0x8n) !== 0n || (perms & 0x20n) !== 0n;
-  });
+  const key = crypto.createHash("sha256").update(String(accessToken)).digest("hex");
+  const hit = adminGuildsCache.get(key);
+  if (hit && Date.now() < hit.exp) return hit.guilds;
+  if (adminGuildsInflight.has(key)) return adminGuildsInflight.get(key);
+  const promise = (async () => {
+    const { ok, status, data } = await discordFetch("/users/@me/guilds", accessToken);
+    if (!ok || !Array.isArray(data)) {
+      const err = new Error(status === 429
+        ? "Discord is rate-limiting server checks. Please wait a moment and try again."
+        : "Could not load your Discord servers.");
+      err.status = status === 401 ? 401 : (status === 429 ? 429 : 502);
+      throw err;
+    }
+    const guilds = data.filter((g) => {
+      let perms;
+      try { perms = BigInt(g.permissions || "0"); } catch (e) { return false; }
+      return (perms & 0x8n) !== 0n || (perms & 0x20n) !== 0n;
+    });
+    adminGuildsCache.set(key, { exp: Date.now() + ADMIN_GUILDS_TTL_MS, guilds });
+    if (adminGuildsCache.size > 2000) {
+      const now = Date.now();
+      for (const [k, v] of adminGuildsCache) if (now >= v.exp) adminGuildsCache.delete(k);
+    }
+    return guilds;
+  })();
+  adminGuildsInflight.set(key, promise);
+  try { return await promise; }
+  finally { adminGuildsInflight.delete(key); }
 }
 
 async function assertGuildAdmin(session, guildId) {
@@ -233,26 +518,61 @@ async function botFetch(path, options) {
   return { ok: res.ok, status: res.status, data };
 }
 
+const SENSITIVE_KEYS = new Set([
+  "stack", "traceback", "password", "secret", "client_secret",
+  "access_token", "refresh_token", "dashboard_token"
+]);
+function stripSensitive(value, depth) {
+  if (!value || typeof value !== "object" || depth > 4) return value;
+  if (Array.isArray(value)) return value.map((v) => stripSensitive(v, depth + 1));
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (SENSITIVE_KEYS.has(k)) continue;
+    out[k] = stripSensitive(v, depth + 1);
+  }
+  return out;
+}
+// Bot 4xx messages are user-facing validation ("owner only", "bad
+// channel") and worth showing — but only if they look like one: short,
+// single-line, no stack/secret vocabulary. Anything else is replaced.
+function safeBotMessage(raw) {
+  if (typeof raw !== "string") return null;
+  const msg = raw.trim();
+  if (!msg || msg.length > 200 || /[\r\n<>]/.test(msg)) return null;
+  if (/traceback|stack|token|secret|password|exception|\.py\b/i.test(msg)) return null;
+  return msg;
+}
+
 // Pass a successful bot API response through, but never forward raw bot
 // error bodies: they may contain internal detail or stack traces.
-function proxyBotResponse(res, botRes) {
+function proxyBotResponse(res, botRes, opts) {
+  const options = opts || {};
   if (botRes.status >= 500) {
-    console.error("bot API error status", botRes.status);
-    return sendJson(res, 502, { error: "The bot API returned an error. Please try again shortly." });
+    const detail = botRes.data && (botRes.data.error || botRes.data.message);
+    return sendError(res, 502,
+      "The bot API returned an error. Please try again shortly.",
+      "bot API status " + botRes.status + ": " + (detail || "no body"));
   }
   if (!botRes.ok) {
     const raw = botRes.data && (botRes.data.error || botRes.data.message);
-    const msg = typeof raw === "string" && raw.length <= 300
-      ? raw : "The bot API rejected the request.";
-    return sendJson(res, botRes.status, { error: msg });
+    const msg = safeBotMessage(raw) || "The bot API rejected the request.";
+    return sendError(res, botRes.status, msg,
+      "bot API status " + botRes.status + ": " + (raw || "no body"));
   }
   let data = botRes.data;
-  if (data && typeof data === "object" && !Array.isArray(data)) {
-    data = Object.assign({}, data);
-    delete data.stack;
-    delete data.traceback;
+  // A 2xx with no JSON body, or with an error field, is NOT a success:
+  // never let the UI toast "saved" for it.
+  if (!data || typeof data !== "object") {
+    return sendError(res, 502,
+      "The bot API returned an unreadable response. Nothing was confirmed saved.",
+      "bot API returned a non-JSON success body");
   }
-  sendJson(res, botRes.status, data || { error: "Bot API returned an empty response." });
+  if (!Array.isArray(data) && typeof data.error === "string" && data.error) {
+    const msg = safeBotMessage(data.error) || "The bot API rejected the request.";
+    return sendError(res, 502, msg, "bot 2xx with error field: " + data.error);
+  }
+  data = stripSensitive(data, 0);
+  sendJson(res, botRes.status, data, options.cacheControl);
 }
 
 function isSnowflake(v) {
@@ -268,16 +588,29 @@ module.exports = {
   botApiUrl,
   requestOrigin,
   parseCookies,
+  getCookie,
+  cookieName,
   cookieString,
   setCookie,
   readJsonBody,
+  jsonContentTypeOk,
   sendJson,
+  sendError,
+  errorId,
   redirect,
+  csrfOk,
+  rateLimitOk,
+  tooMany,
   seal,
   unseal,
+  sessionSecretOk,
   getSession,
+  requireSession,
+  refreshSessionIfNeeded,
+  revokeSession,
   setSessionCookie,
   clearSessionCookie,
+  clearOAuthCookie,
   discordFetch,
   fetchAdminGuilds,
   assertGuildAdmin,

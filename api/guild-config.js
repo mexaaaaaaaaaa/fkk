@@ -20,13 +20,17 @@ function validateConfig(body) {
     if (body.avatar_url) {
       let u;
       try { u = new URL(body.avatar_url); } catch (e) { return null; }
-      if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+      // https only: the bot downloads this URL server-side.
+      if (u.protocol !== "https:") return null;
     }
     out.avatar_url = body.avatar_url;
   }
-  if (body.welcome_message !== undefined) {
-    if (typeof body.welcome_message !== "string" || body.welcome_message.length > 4000) return null;
-    out.welcome_message = body.welcome_message;
+  // The bot reads welcome_text; accept the legacy welcome_message name
+  // from older clients but always forward welcome_text.
+  const welcomeText = body.welcome_text !== undefined ? body.welcome_text : body.welcome_message;
+  if (welcomeText !== undefined) {
+    if (typeof welcomeText !== "string" || welcomeText.length > 2000) return null;
+    out.welcome_text = welcomeText;
   }
   if (body.channels !== undefined) {
     if (!body.channels || typeof body.channels !== "object" || Array.isArray(body.channels)) return null;
@@ -34,7 +38,7 @@ function validateConfig(body) {
     if (entries.length > 32) return null;
     out.channels = {};
     for (const [k, v] of entries) {
-      if (!/^[A-Za-z0-9_]{1,32}$/.test(k)) return null;
+      if (!/^[A-Za-z0-9_-]{1,32}$/.test(k)) return null;
       if (v !== null && v !== "" && !lib.isSnowflake(String(v))) return null;
       out.channels[k] = v ? String(v) : null;
     }
@@ -55,10 +59,16 @@ function validateConfig(body) {
 module.exports = async (req, res) => {
   if (req.method !== "GET" && req.method !== "POST") {
     res.setHeader("Allow", "GET, POST");
-    return lib.sendJson(res, 405, { error: "Method not allowed." });
+    return lib.sendError(res, 405, "Method not allowed.");
   }
-  const session = lib.getSession(req);
-  if (!session) return lib.sendJson(res, 401, { error: "Please log in with Discord first." });
+  const session = await lib.requireSession(req, res);
+  if (!session) return;
+  if (req.method === "POST" && (!lib.csrfOk(req) || !lib.jsonContentTypeOk(req))) {
+    return lib.sendError(res, 403, "Request blocked: it did not come from this site.");
+  }
+  if (!lib.rateLimitOk(req, "guild-config", 120, 60 * 1000, session.uid)) {
+    return lib.tooMany(res, req);
+  }
 
   const { origin } = lib.requestOrigin(req);
   const url = new URL(req.url, origin);
@@ -66,31 +76,33 @@ module.exports = async (req, res) => {
   let body = null;
   if (req.method === "POST") {
     body = await lib.readJsonBody(req);
-    if (!body) return lib.sendJson(res, 400, { error: "Request body must be a valid JSON object." });
+    if (!body) return lib.sendError(res, 400, "Request body must be a valid JSON object.");
     if (!guildId) guildId = String(body.guild_id || "");
   }
   if (!lib.isSnowflake(guildId)) {
-    return lib.sendJson(res, 400, { error: "A valid guild_id is required." });
+    return lib.sendError(res, 400, "A valid guild_id is required.");
   }
 
   let isAdmin;
   try {
     isAdmin = await lib.assertGuildAdmin(session, guildId);
   } catch (err) {
-    return lib.sendJson(res, err.status || 502, { error: err.message });
+    return lib.sendError(res, err.status || 502, err.message,
+      "guild admin check failed: " + err.message);
   }
   if (!isAdmin) {
-    return lib.sendJson(res, 403, { error: "You need Administrator or Manage Server permission in that server." });
+    return lib.sendError(res, 403, "You need Administrator or Manage Server permission in that server.");
   }
 
   try {
     if (req.method === "GET") {
-      const botRes = await lib.botFetch("/api/guild/" + guildId + "/config");
+      const botRes = await lib.botFetch("/api/guild/" + guildId +
+        "/config?_actor_id=" + encodeURIComponent(String(session.uid)));
       return lib.proxyBotResponse(res, botRes);
     }
     if (req.method === "POST") {
       const payload = validateConfig(body);
-      if (!payload) return lib.sendJson(res, 400, { error: "Invalid settings payload." });
+      if (!payload) return lib.sendError(res, 400, "Invalid settings payload.");
       // Actor from the Discord session (never the browser body): the bot
       // enforces owner-only modules (e.g. the anti-nuke feature toggle)
       // against this id.
@@ -102,7 +114,8 @@ module.exports = async (req, res) => {
       return lib.proxyBotResponse(res, botRes);
     }
   } catch (err) {
-    console.error("guild-config proxy failed", err.message);
-    return lib.sendJson(res, 502, { error: "Could not reach the bot API. Please try again shortly." });
+    return lib.sendError(res, 502,
+      "Could not reach the bot API. Please try again shortly.",
+      "guild-config proxy failed: " + err.message);
   }
 };

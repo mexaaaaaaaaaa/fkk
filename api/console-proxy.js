@@ -4,6 +4,12 @@
 // enforced by the bot API against _actor_id, which is set here from the
 // Discord session — the browser cannot forge it. A plain guild
 // Administrator gets a 403 from the bot for those writes.
+//
+// IDOR rule: the guild_id in the query is the only guild this request may
+// touch. The caller must be admin of THAT guild (checked against Discord),
+// any guild_id/_actor_id in the body is discarded and replaced, and every
+// POST body is rebuilt from a per-endpoint allowlist with type/enum/length
+// checks — unknown keys never reach the bot.
 // GET/POST /api/console-proxy?path=/api/overview&guild_id=<id>
 "use strict";
 const lib = require("./_lib");
@@ -18,7 +24,7 @@ const GET_PATHS = new Set([
 const POST_PATHS = new Set([
   "/api/config/welcome", "/api/config/antinuke", "/api/config/extraowners",
   "/api/config/automod",
-  "/api/config/captcha", "/api/config/raidmode", "/api/config/autorole", "/api/config/leveling", "/api/plans",
+  "/api/config/captcha", "/api/config/raidmode", "/api/config/leveling", "/api/plans",
   "/api/announce", "/api/setup", "/api/panel", "/api/commands/toggle",
   "/api/features", "/api/tickets/action", "/api/moderation/action",
   "/api/embed/send", "/api/welcome/test", "/api/music/control", "/api/serverpage"
@@ -34,39 +40,405 @@ function allowedPath(method, path) {
   return method === "GET" ? GET_PATHS.has(path) : POST_PATHS.has(path);
 }
 
+// ------------------------------------------------------------- validation
+// Each checker returns the cleaned value, or undefined for "invalid"
+// (a present-but-invalid field fails the whole request with 400).
+// Absent optional fields are simply not forwarded.
+const INVALID = Symbol("invalid");
+function vBool(v) { return typeof v === "boolean" ? v : INVALID; }
+function vStr(max) {
+  return (v) => (typeof v === "string" && v.length <= max ? v : INVALID);
+}
+function vEnum(values) {
+  return (v) => (values.includes(v) ? v : INVALID);
+}
+function vInt(min, max) {
+  return (v) => (Number.isInteger(v) && v >= min && v <= max ? v : INVALID);
+}
+function vSnowflake(v) {
+  const s = String(v === null || v === undefined ? "" : v);
+  return lib.isSnowflake(s) ? s : INVALID;
+}
+function vSnowflakeOrNull(v) {
+  if (v === null || v === "") return null;
+  return vSnowflake(v);
+}
+function vHttpsUrl(max) {
+  return (v) => {
+    if (typeof v !== "string" || v.length > (max || 2048)) return INVALID;
+    if (!v) return "";
+    try {
+      const u = new URL(v);
+      return u.protocol === "https:" ? v : INVALID;
+    } catch (e) { return INVALID; }
+  };
+}
+function vStrArray(maxItems, maxLen) {
+  return (v) => {
+    if (!Array.isArray(v) || v.length > maxItems) return INVALID;
+    for (const item of v) {
+      if (typeof item !== "string" || item.length > maxLen) return INVALID;
+    }
+    return v.slice();
+  };
+}
+function vSnowflakeArray(maxItems) {
+  return (v) => {
+    if (!Array.isArray(v) || v.length > maxItems) return INVALID;
+    const out = [];
+    for (const item of v) {
+      const s = vSnowflake(item);
+      if (s === INVALID) return INVALID;
+      out.push(s);
+    }
+    return out;
+  };
+}
+function vBoolMap(keyRe, maxKeys) {
+  return (v) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return INVALID;
+    const entries = Object.entries(v);
+    if (entries.length > maxKeys) return INVALID;
+    const out = {};
+    for (const [k, val] of entries) {
+      if (!keyRe.test(k) || typeof val !== "boolean") return INVALID;
+      out[k] = val;
+    }
+    return out;
+  };
+}
+function vEmbedFields(v) {
+  if (!Array.isArray(v) || v.length > 25) return INVALID;
+  const out = [];
+  for (const f of v) {
+    if (!f || typeof f !== "object" || Array.isArray(f)) return INVALID;
+    const name = vStr(256)(f.name);
+    const value = vStr(1024)(f.value);
+    if (name === INVALID || value === INVALID) return INVALID;
+    const row = { name, value };
+    if (f.inline !== undefined) {
+      if (typeof f.inline !== "boolean") return INVALID;
+      row.inline = f.inline;
+    }
+    out.push(row);
+  }
+  return out;
+}
+function vContainer(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return INVALID;
+  const name = vStr(100)(v.name === undefined ? "Untitled container" : v.name);
+  if (name === INVALID) return INVALID;
+  const out = { name };
+  if (v.accent_color !== undefined) {
+    if (typeof v.accent_color !== "string" ||
+        !/^#[0-9a-fA-F]{6}$/.test(v.accent_color)) return INVALID;
+    out.accent_color = v.accent_color;
+  }
+  if (!Array.isArray(v.blocks) || v.blocks.length > 50) return INVALID;
+  const blockTypes = ["heading", "text", "field", "image", "button", "separator"];
+  out.blocks = [];
+  for (const b of v.blocks) {
+    if (!b || typeof b !== "object" || Array.isArray(b)) return INVALID;
+    if (!blockTypes.includes(b.type)) return INVALID;
+    const row = { type: b.type };
+    for (const [key, max] of [["text", 4000], ["name", 256], ["label", 80]]) {
+      if (b[key] !== undefined) {
+        const cleaned = vStr(max)(b[key]);
+        if (cleaned === INVALID) return INVALID;
+        row[key] = cleaned;
+      }
+    }
+    if (b.url !== undefined) {
+      const url = vHttpsUrl(2048)(b.url);
+      if (url === INVALID) return INVALID;
+      row.url = url;
+    }
+    if (b.style !== undefined) {
+      if (!["pink", "gray"].includes(b.style)) return INVALID;
+      row.style = b.style;
+    }
+    out.blocks.push(row);
+  }
+  return out;
+}
+
+// Per-endpoint allowlists: field -> checker. `required` fields must be
+// present and valid; everything not listed is dropped.
+const SCHEMAS = {
+  "/api/config/welcome": {
+    required: ["text"],
+    fields: { text: vStr(2000) }
+  },
+  "/api/config/antinuke": {
+    fields: {
+      enabled: vBool, limit: vInt(2, 20), restore_enabled: vBool
+    }
+  },
+  "/api/config/extraowners": {
+    required: ["action", "user_id"],
+    fields: { action: vEnum(["add", "remove"]), user_id: vSnowflake }
+  },
+  "/api/config/automod": {
+    fields: {
+      enabled: vBool, antilink: vBool, antiinvite: vBool, caps: vBool,
+      mentions: vBool, scam: vBool,
+      badwords: vStrArray(200, 64),
+      punishments: (v) => {
+        if (!v || typeof v !== "object" || Array.isArray(v)) return INVALID;
+        const keys = ["invite", "badword", "link", "mention_spam", "caps"];
+        const values = ["delete", "warn", "timeout", "kick", "ban"];
+        const out = {};
+        for (const [k, val] of Object.entries(v)) {
+          if (!keys.includes(k) || !values.includes(val)) return INVALID;
+          out[k] = val;
+        }
+        return out;
+      }
+    }
+  },
+  "/api/config/captcha": { required: ["enabled"], fields: { enabled: vBool } },
+  "/api/config/raidmode": { required: ["enabled"], fields: { enabled: vBool } },
+  "/api/config/leveling": {
+    fields: {
+      channel_id: vSnowflakeOrNull, enabled: vBool, cooldown: vInt(0, 3600)
+    }
+  },
+  "/api/plans": {
+    required: ["key"],
+    fields: {
+      key: (v) => (typeof v === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(v) ? v : INVALID),
+      title: vStr(256), description: vStr(4000),
+      price: (v) => {
+        if (typeof v === "string" && v.length <= 64) return v;
+        if (typeof v === "number" && isFinite(v) && Math.abs(v) <= 1e9) return v;
+        return INVALID;
+      }
+    }
+  },
+  "/api/announce": {
+    fields: {
+      channel: (v) => (["announcements", "updates"].includes(v) ? v : vSnowflake(v)),
+      title: vStr(256), message: vStr(4000)
+    }
+  },
+  "/api/setup": { fields: {} },
+  "/api/panel": {
+    required: ["channel_id"],
+    fields: {
+      channel_id: vSnowflake, title: vStr(256), description: vStr(4000)
+    }
+  },
+  "/api/commands/toggle": {
+    required: ["name", "enabled"],
+    fields: {
+      name: (v) => (typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : INVALID),
+      enabled: vBool
+    }
+  },
+  "/api/features": {
+    required: ["key", "enabled"],
+    fields: {
+      key: (v) => (typeof v === "string" && /^[A-Za-z0-9_]{1,48}$/.test(v) ? v : INVALID),
+      enabled: vBool
+    }
+  },
+  "/api/tickets/action": {
+    required: ["channel_id", "action"],
+    fields: {
+      channel_id: vSnowflake, action: vEnum(["claim", "close"])
+    }
+  },
+  "/api/moderation/action": {
+    required: ["action", "user_id"],
+    fields: {
+      action: vEnum(["ban", "kick", "timeout", "unban"]),
+      user_id: vSnowflake,
+      reason: vStr(512),
+      duration: vInt(1, 40320)
+    }
+  },
+  "/api/embed/send": {
+    required: ["channel_id"],
+    fields: {
+      channel_id: vSnowflake, title: vStr(256), description: vStr(4096),
+      color: (v) => {
+        if (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v)) return v;
+        if (Number.isInteger(v) && v >= 0 && v <= 0xffffff) return v;
+        return INVALID;
+      },
+      footer: vStr(2048), image: vHttpsUrl(2048),
+      thumbnail: vHttpsUrl(2048), fields: vEmbedFields
+    }
+  },
+  "/api/welcome/test": { fields: {} },
+  "/api/music/control": {
+    required: ["action"],
+    fields: {
+      action: vEnum(["play", "pause", "resume", "skip", "stop", "shuffle",
+        "clear", "leave", "remove", "volume", "loop"]),
+      query: vStr(500), index: vInt(0, 10000), value: vInt(0, 100),
+      mode: vEnum(["off", "track", "queue"])
+      // actor_id from the browser is deliberately not forwarded; the bot
+      // gets _actor_id from the session below.
+    }
+  },
+  "/api/serverpage": {
+    required: ["action"],
+    fields: {
+      action: vEnum(["description", "seturl", "draft", "clearurl"]),
+      description: vStr(4000), page_url: vHttpsUrl(2048),
+      category: vStr(64), traits: vStr(500), about: vStr(2000),
+      reasons_to_join: vStr(2000), social_links: vStr(2000)
+    }
+  },
+  "/api/console/panic": {
+    fields: { enabled: vBool, action: vEnum(["lockdown", "release"]) }
+  },
+  "/api/console/antibetray": {
+    fields: {
+      enabled: vBool, threshold: vInt(1, 100),
+      window_seconds: vInt(5, 86400),
+      action: vEnum(["alert_only", "warn", "remove_roles", "kick", "ban"]),
+      alert_channel_id: vSnowflakeOrNull,
+      trusted_user_ids: vSnowflakeArray(100)
+    }
+  },
+  "/api/console/imageblock": {
+    fields: {
+      enabled: vBool,
+      action: vEnum(["delete", "alert_only", "warn", "timeout", "kick", "ban"]),
+      alert_channel_id: vSnowflakeOrNull,
+      blocked_hashes: vStrArray(500, 128),
+      blocked_names: vStrArray(500, 255),
+      blocked_urls: vStrArray(500, 2048),
+      allowlisted_channel_ids: vSnowflakeArray(100)
+    }
+  },
+  "/api/console/warden": {
+    fields: {
+      enabled: vBool, action: vEnum(["grant", "revoke"]),
+      user_id: vSnowflake,
+      capability: vEnum(["ban", "kick", "timeout", "mute", "warn"]),
+      rate_per_hour: vInt(1, 100),
+      grant_id: (v) => {
+        const s = String(v === null || v === undefined ? "" : v);
+        return /^[A-Za-z0-9_-]{1,64}$/.test(s) ? s : INVALID;
+      }
+    }
+  },
+  "/api/console/containers": {
+    fields: {
+      action: vEnum(["save", "send", "save_template", "apply_template",
+        "delete_template"]),
+      name: vStr(100), spec: vStr(4000), channel_id: vSnowflake,
+      container: vContainer
+    }
+  },
+  "/api/console/voicehubs": {
+    fields: {
+      enabled: vBool, lobby_channel_id: vSnowflakeOrNull,
+      category_id: vSnowflakeOrNull, name_template: vStr(100),
+      default_user_limit: vInt(0, 99)
+    }
+  },
+  "/api/console/serverlog": {
+    fields: {
+      enabled: vBool, channel_id: vSnowflakeOrNull,
+      events: vBoolMap(/^[a-z_]{1,48}$/, 32)
+    }
+  },
+  "/api/console/backups": {
+    fields: {
+      enabled: vBool, schedule: vEnum(["manual", "daily", "weekly"]),
+      retention: vInt(1, 90), include_roles: vBool,
+      include_channels: vBool, action: vEnum(["create"])
+    }
+  }
+};
+
+// Returns the cleaned body, or null when a required field is missing or
+// any present field is invalid.
+function validateBody(path, body) {
+  const schema = SCHEMAS[path];
+  if (!schema) return null;
+  const out = {};
+  for (const [key, check] of Object.entries(schema.fields)) {
+    if (body[key] === undefined) continue;
+    const cleaned = check(body[key]);
+    if (cleaned === INVALID) return null;
+    out[key] = cleaned;
+  }
+  for (const key of schema.required || []) {
+    if (out[key] === undefined) return null;
+  }
+  // Cross-field rules the bot would otherwise 500 on.
+  if (path === "/api/moderation/action" &&
+      out.action === "timeout" && out.duration === undefined) return null;
+  if (path === "/api/music/control" &&
+      out.action === "play" && !(out.query || "").trim()) return null;
+  if (path === "/api/announce" &&
+      !(out.title || "").trim() && !(out.message || "").trim()) return null;
+  return out;
+}
+
+// Bot-owner check, fail closed: BOT_OWNER_ID env wins; otherwise only
+// the owner of the guild the bot itself flags is_home. Never an
+// arbitrary guild. Result cached briefly per user so /api/auth/me does
+// not hit the bot on every page load.
+const ownerCache = new Map(); // uid -> { exp, value }
 async function isBotOwner(session) {
   const envOwner = process.env.BOT_OWNER_ID || "";
-  if (envOwner) return String(session.uid) === String(envOwner);
+  if (envOwner) {
+    return lib.isSnowflake(envOwner) &&
+      String(session.uid) === String(envOwner);
+  }
+  const uid = String(session.uid);
+  const hit = ownerCache.get(uid);
+  if (hit && Date.now() < hit.exp) return hit.value;
+  let value = false;
   try {
     const botRes = await lib.botFetch("/api/guilds");
     const rows = botRes.data && Array.isArray(botRes.data.guilds) ? botRes.data.guilds : [];
-    const home = rows.find((g) => g && g.is_home) || rows[0];
-    return !!(home && home.owner_id && String(home.owner_id) === String(session.uid));
-  } catch (e) { return false; }
+    const home = rows.find((g) => g && g.is_home);
+    value = !!(home && home.owner_id && String(home.owner_id) === uid);
+  } catch (e) { value = false; }
+  ownerCache.set(uid, { exp: Date.now() + 60 * 1000, value });
+  return value;
 }
 
 module.exports = async (req, res) => {
   if (req.method !== "GET" && req.method !== "POST") {
     res.setHeader("Allow", "GET, POST");
-    return lib.sendJson(res, 405, { error: "Method not allowed." });
+    return lib.sendError(res, 405, "Method not allowed.");
   }
-  const session = lib.getSession(req);
-  if (!session) return lib.sendJson(res, 401, { error: "Please log in with Discord first." });
+  const session = await lib.requireSession(req, res);
+  if (!session) return;
+  if (req.method === "POST" &&
+      (!lib.csrfOk(req) || !lib.jsonContentTypeOk(req))) {
+    return lib.sendError(res, 403, "Request blocked: it did not come from this site.");
+  }
+  if (!lib.rateLimitOk(req, "console-proxy", 300, 60 * 1000, session.uid)) {
+    return lib.tooMany(res, req);
+  }
   const { origin } = lib.requestOrigin(req);
   const url = new URL(req.url, origin);
   const path = url.searchParams.get("path") || "";
   const guildId = url.searchParams.get("guild_id") || "";
   if (!allowedPath(req.method, path)) {
-    return lib.sendJson(res, 400, { error: "That console endpoint is not available." });
+    return lib.sendError(res, 400, "That console endpoint is not available.");
   }
   if (!lib.isSnowflake(guildId)) {
-    return lib.sendJson(res, 400, { error: "Choose a server first." });
+    return lib.sendError(res, 400, "Choose a server first.");
   }
   let isAdmin;
   try { isAdmin = await lib.assertGuildAdmin(session, guildId); }
-  catch (err) { return lib.sendJson(res, err.status || 502, { error: err.message }); }
+  catch (err) {
+    return lib.sendError(res, err.status || 502, err.message,
+      "guild admin check failed: " + err.message);
+  }
   if (!isAdmin) {
-    return lib.sendJson(res, 403, { error: "You need Administrator or Manage Server permission in that server." });
+    return lib.sendError(res, 403,
+      "You need Administrator or Manage Server permission in that server.");
   }
   try {
     if (req.method === "GET") {
@@ -74,16 +446,25 @@ module.exports = async (req, res) => {
         "&_actor_id=" + encodeURIComponent(String(session.uid)));
       return lib.proxyBotResponse(res, botRes);
     }
-    const body = await lib.readJsonBody(req);
-    if (!body) return lib.sendJson(res, 400, { error: "Request body must be a valid JSON object." });
+    const rawBody = await lib.readJsonBody(req);
+    if (!rawBody) {
+      return lib.sendError(res, 400, "Request body must be a valid JSON object.");
+    }
+    const body = validateBody(path, rawBody);
+    if (!body) {
+      return lib.sendError(res, 400,
+        "Some fields were invalid. Check the form and try again.");
+    }
     body.guild_id = guildId;
     body._actor_id = String(session.uid);
     const botRes = await lib.botFetch(path, { method: "POST", body });
     return lib.proxyBotResponse(res, botRes);
   } catch (err) {
-    console.error("console proxy failed", err.message);
-    return lib.sendJson(res, 502, { error: "Could not reach the bot API. Please try again shortly." });
+    return lib.sendError(res, 502,
+      "Could not reach the bot API. Please try again shortly.",
+      "console proxy failed: " + err.message);
   }
 };
 module.exports.isBotOwner = isBotOwner;
 module.exports.allowedPath = allowedPath;
+module.exports.validateBody = validateBody;
