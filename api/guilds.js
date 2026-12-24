@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
   }
   const session = await lib.requireSession(req, res);
   if (!session) return;
-  if (!lib.rateLimitOk(req, "guilds", 60, 60 * 1000, session.uid)) {
+  if (!await lib.rateLimitOk(req, "guilds", 60, 60 * 1000, session.uid)) {
     return lib.tooMany(res, req);
   }
 

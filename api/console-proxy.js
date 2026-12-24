@@ -23,7 +23,7 @@ const GET_PATHS = new Set([
 ]);
 const POST_PATHS = new Set([
   "/api/config/welcome", "/api/config/antinuke", "/api/config/extraowners",
-  "/api/config/automod",
+  "/api/config/automod", "/api/config/autorole",
   "/api/config/captcha", "/api/config/raidmode", "/api/config/leveling", "/api/plans",
   "/api/announce", "/api/setup", "/api/panel", "/api/commands/toggle",
   "/api/features", "/api/tickets/action", "/api/moderation/action",
@@ -194,6 +194,18 @@ const SCHEMAS = {
         }
         return out;
       }
+    }
+  },
+  // Bot contract: { role_ids: [...] } replaces the whole auto-role set
+  // (empty array clears it), or { action: "add"|"remove", role_id }
+  // adjusts one role. The bot caps the set at 25 and rejects roles it
+  // cannot safely grant. Cross-field rules below stop a bare role_id
+  // (which the bot would read as "replace with empty") reaching it.
+  "/api/config/autorole": {
+    fields: {
+      role_ids: vSnowflakeArray(25),
+      action: vEnum(["add", "remove"]),
+      role_id: vSnowflake
     }
   },
   "/api/config/captcha": { required: ["enabled"], fields: { enabled: vBool } },
@@ -378,6 +390,19 @@ function validateBody(path, body) {
       out.action === "play" && !(out.query || "").trim()) return null;
   if (path === "/api/announce" &&
       !(out.title || "").trim() && !(out.message || "").trim()) return null;
+  if (path === "/api/config/autorole") {
+    const hasSet = out.role_ids !== undefined;
+    const hasAction = out.action !== undefined;
+    // Exactly one form: a full set (possibly empty = clear), or
+    // action + role_id together. Anything else is ambiguous and the
+    // bot would silently clear the set, so reject it here.
+    if (hasSet === hasAction) return null;
+    if (hasAction && out.role_id === undefined) return null;
+    if (hasSet && out.role_id !== undefined) return null;
+    if (hasSet && new Set(out.role_ids).size !== out.role_ids.length) {
+      out.role_ids = [...new Set(out.role_ids)];
+    }
+  }
   return out;
 }
 
@@ -417,7 +442,7 @@ module.exports = async (req, res) => {
       (!lib.csrfOk(req) || !lib.jsonContentTypeOk(req))) {
     return lib.sendError(res, 403, "Request blocked: it did not come from this site.");
   }
-  if (!lib.rateLimitOk(req, "console-proxy", 300, 60 * 1000, session.uid)) {
+  if (!await lib.rateLimitOk(req, "console-proxy", 300, 60 * 1000, session.uid)) {
     return lib.tooMany(res, req);
   }
   const { origin } = lib.requestOrigin(req);

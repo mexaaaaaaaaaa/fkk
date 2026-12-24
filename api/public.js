@@ -26,7 +26,7 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "GET");
     return lib.sendError(res, 405, "Method not allowed.");
   }
-  if (!lib.rateLimitOk(req, "public", 120, 60 * 1000)) return lib.tooMany(res, req);
+  if (!await lib.rateLimitOk(req, "public", 120, 60 * 1000)) return lib.tooMany(res, req);
   const { origin } = lib.requestOrigin(req);
   const url = new URL(req.url, origin);
   const name = url.searchParams.get("path") || "";

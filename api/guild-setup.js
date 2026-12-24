@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
   if (!lib.csrfOk(req) || !lib.jsonContentTypeOk(req)) {
     return lib.sendError(res, 403, "Request blocked: it did not come from this site.");
   }
-  if (!lib.rateLimitOk(req, "guild-setup", 60, 60 * 1000, session.uid)) {
+  if (!await lib.rateLimitOk(req, "guild-setup", 60, 60 * 1000, session.uid)) {
     return lib.tooMany(res, req);
   }
 

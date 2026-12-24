@@ -17,7 +17,7 @@ module.exports = async (req, res) => {
   if (!lib.csrfOk(req) || !lib.jsonContentTypeOk(req)) {
     return lib.sendError(res, 403, "Request blocked: it did not come from this site.");
   }
-  if (!lib.rateLimitOk(req, "auth-logout", 30, 60 * 1000)) return lib.tooMany(res, req);
+  if (!await lib.rateLimitOk(req, "auth-logout", 30, 60 * 1000)) return lib.tooMany(res, req);
   const session = lib.getSession(req);
   lib.clearSessionCookie(req, res);
   lib.clearOAuthCookie(req, res);

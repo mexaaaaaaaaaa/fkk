@@ -485,6 +485,7 @@
     var w = canvas.clientWidth || 260, h = canvas.clientHeight || 44;
     canvas.width = w * dpr; canvas.height = h * dpr;
     var ctx = canvas.getContext("2d");
+    if (!ctx) return; // canvas unsupported: skip the sparkline, keep the page
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
     if (!values.length) {
@@ -710,7 +711,8 @@
   function clearHash() {
     if (window.location.hash) history.replaceState(null, "", window.location.pathname + window.location.search);
   }
-  // Parses "#servers", "#verify?guild=123", "#verify/123", "#verify-done".
+  // Parses "#servers", "#verify?guild=123&nonce=...", "#verify/123",
+  // "#verify-done".
   function parseHash() {
     var hash = window.location.hash.replace(/^#/, "");
     var q = hash.indexOf("?");
@@ -760,7 +762,19 @@
       renderServersView(parsed.params.get("error"));
     } else if (parsed.route === "verify") {
       showView("dash");
-      renderVerifyView(parsed.arg);
+      // Bot verify links carry a one-time nonce bound to the member.
+      // Capture it for the login link, then scrub it from the address
+      // bar/history so it does not linger in screenshots or shared
+      // URLs; it is single-use and short-lived, and a fresh one comes
+      // from pressing Verify in Discord again.
+      var verifyNonce = parsed.params.get("nonce");
+      if (verifyNonce !== null) {
+        try {
+          history.replaceState(null, "", "#verify" +
+            (parsed.arg ? "?guild=" + encodeURIComponent(parsed.arg) : ""));
+        } catch (e) {}
+      }
+      renderVerifyView(parsed.arg, verifyNonce);
     } else if (parsed.route === "verify-done") {
       showView("dash");
       renderVerifyDoneView(parsed.params.get("error"));
@@ -1169,10 +1183,17 @@
     });
   }
 
-  function renderVerifyView(guildId) {
+  function renderVerifyView(guildId, nonce) {
     var content = $("dashContent");
     if (!content) return;
     var valid = /^\d{5,25}$/.test(guildId || "");
+    // nonce === null: older link without one, login proceeds without
+    // it (bot compat mode). Present but malformed: the link was
+    // truncated/tampered — say so now instead of failing after OAuth.
+    var nonceOk = nonce === null || nonce === undefined ||
+      /^[A-Za-z0-9_-]{16,200}$/.test(nonce);
+    var loginHref = "/api/auth/login?guild=" + esc(guildId) +
+      (nonceOk && nonce ? "&nonce=" + encodeURIComponent(nonce) : "");
     content.innerHTML =
       '<div class="card dash-card-center"><h1>Verify with Discord</h1>' +
       '<p class="pn-muted">Connect your Discord account to verify yourself in this server. ' +
@@ -1180,11 +1201,12 @@
       "your Discord profile, your server list, and permission for the bot to add you to servers " +
       "(this is how verification and member restore work). Nothing is hidden, and you can remove " +
       "this access any time in Discord under Settings, then Authorized Apps.</p>" +
-      (valid
-        ? '<p style="margin-top:18px"><a class="btn btn-primary btn-lg" href="/api/auth/login?guild=' +
-          esc(guildId) + '">Verify with Discord</a></p>'
-        : '<p class="login-error" role="alert">This verification link is missing its server. ' +
-          "Please use the verify button inside the Discord server again.</p>") +
+      (valid && nonceOk
+        ? '<p style="margin-top:18px"><a class="btn btn-primary btn-lg" href="' +
+          loginHref + '">Verify with Discord</a></p>'
+        : '<p class="login-error" role="alert">This verification link is ' +
+          (valid ? "incomplete" : "missing its server") +
+          ". Please use the verify button inside the Discord server again.</p>") +
       "</div>";
   }
 
@@ -1570,6 +1592,7 @@
     var w = canvas.clientWidth || 420, h = 180;
     canvas.width = w * dpr; canvas.height = h * dpr;
     var ctx = canvas.getContext("2d");
+    if (!ctx) return; // canvas unsupported: skip the chart, keep the page
     ctx.scale(dpr, dpr);
     var max = Math.max.apply(null, pairs.map(function (x) { return Number(x[1]) || 0; })) || 1;
     var bw = Math.min(64, (w - 30) / pairs.length - 18);
@@ -2359,7 +2382,8 @@
       var cards = "";
       cards += secCard("Anti-nuke", "security", onOff(an.enabled),
         fact("Action limit", an.limit === undefined ? "Not reported" : an.limit) +
-        fact("Attack reversal", an.restore_enabled === false ? "Off" : "On") +
+        fact("Attack reversal", an.restore_enabled === true ? "On"
+          : an.restore_enabled === false ? "Off" : "Not reported") +
         fact("Extra owners", extras.length));
       cards += secCard("Automod", "automod", onOff(am.enabled),
         fact("Filters on", amFilters.length ? amFilters.join(", ") : "None reported") +
@@ -2454,7 +2478,7 @@
         '<div class="pn-toggle-row"><span><strong>Attack reversal</strong><br>' +
         '<span class="pn-muted">Restore deleted channels/roles with permissions, ' +
         "lift attacker bans, quarantine the actor.</span></span>" +
-        switchHTML('id="secRestore"', an.restore_enabled !== false, "Attack reversal") + "</div>" +
+        switchHTML('id="secRestore"', an.restore_enabled === true, "Attack reversal") + "</div>" +
         '<button type="button" class="btn btn-primary" id="secAntinukeSave">Save anti-nuke</button></div>' +
         '<div class="card"><h3>Extra owners</h3>' +
         '<p class="pn-muted">Server owner: ' + esc(an.owner_id || "—") + ". " +
@@ -4014,32 +4038,154 @@
   function renderRoles(content) {
     return apiGet("/api/roles").then(function (d) {
       if (!stillOn("roles")) return;
+      d = isObj(d) ? d : {};
       var rows = pickArray(d, ["roles"]);
+      // Current auto-role set as reported by the bot. Absent field =
+      // not reported: show an honest unavailable state and do not let
+      // a blind save replace a set we cannot see.
+      var reported = Array.isArray(d.autorole_role_ids);
+      var current = reported
+        ? d.autorole_role_ids.map(function (x) { return String(x); }) : [];
+      var guildId = String(d.guild_id || selectedGuildId() || "");
       function roleOptions() {
         return rows.map(function(r){
           var id=r.id||r.role_id||"", name=r.name||id;
           return '<option value="'+esc(id)+'">'+esc(name)+"</option>";
         }).join("");
       }
+      function autoroleOptions() {
+        return rows.map(function (r) {
+          var id = String(r.id || r.role_id || "");
+          var name = r.name || id;
+          var isEveryone = id === guildId || name === "@everyone";
+          var checked = current.indexOf(id) !== -1;
+          var meta = isEveryone ? "everyone"
+            : (r.members !== undefined ? fmtNum(r.members) + " members" : "");
+          return '<label class="autorole-option">' +
+            '<input type="checkbox" data-autorole-id="' + esc(id) + '"' +
+            (checked ? " checked" : "") +
+            (isEveryone || !reported ? " disabled" : "") + ">" +
+            '<span class="autorole-name">' + esc(name) + "</span>" +
+            (meta ? '<span class="autorole-meta">' + esc(meta) + "</span>" : "") +
+            "</label>";
+        }).join("");
+      }
+      var joinPanel;
+      if (!rows.length) {
+        joinPanel = '<div class="card"><h3>Auto-role on join</h3>' +
+          emptyHTML("No roles returned by the bot, so auto-roles cannot be changed here.") +
+          "</div>";
+      } else if (!reported) {
+        joinPanel = '<div class="card"><h3>Auto-role on join</h3>' +
+          '<p class="pn-muted">The bot did not report the current auto-role set, ' +
+          "so saving is disabled rather than risk replacing a set this page cannot see. " +
+          'You can still use <code>!autorole add @role</code> in Discord.</p>' +
+          '<div class="autorole-grid">' + autoroleOptions() + "</div></div>";
+      } else {
+        joinPanel = '<div class="card"><h3>Auto-role on join</h3>' +
+          '<p class="pn-muted">Tick the roles every new member gets automatically ' +
+          "(up to 25). Roles the bot cannot safely grant — for example ones with " +
+          "administrator-level permissions — are rejected by the bot and nothing " +
+          "is saved. The same set is managed in Discord with " +
+          "<code>!autorole add @role</code>.</p>" +
+          '<div class="autorole-grid" id="autoroleGrid">' + autoroleOptions() + "</div>" +
+          '<div class="pn-row">' +
+          '<button type="button" class="btn btn-primary" id="autoroleSave" disabled>Save auto-roles</button>' +
+          '<span class="pn-muted" id="autoroleCount"></span></div>' +
+          '<p class="autorole-status" id="autoroleStatus" role="status" aria-live="polite"></p></div>';
+      }
       content.innerHTML = moduleHeadHTML("Roles","Automatic roles — on join, in voice, and by keyword.") +
         segTabsHTML("roleTabs",[["join","On join"],["voice","In voice"],["keyword","By keyword"],["all","All roles"]],"join") +
-        '<div id="rolePanelJoin"><div class="card"><h3>Auto-role on join</h3>' +
-        '<p class="pn-muted">Auto-roles are set in Discord with <code>!autorole add @role</code> and ' +
-        '<code>!autorole remove @role</code> (list them with <code>!autorole</code>). ' +
-        'The bot has no dashboard endpoint for this yet, so there is no save button here pretending otherwise. ' +
-        'Roles below are this server\'s roles for reference.</p>' +
-        '<div class="pn-row"><select class="pn-input" id="roleJoinSelect" style="flex:1 1 220px;width:auto">'+roleOptions()+'</select></div></div></div>' +
+        '<div id="rolePanelJoin">' + joinPanel + "</div>" +
         '<div id="rolePanelVoice" hidden><div class="card"><h3>Role while in voice</h3>' +
-        '<p class="pn-muted">Config-only right now — the bot backend does not enforce voice roles yet.</p>' +
+        '<p class="pn-muted">No dashboard control for voice roles yet — this panel is reference only.</p>' +
         '<select class="pn-input" disabled>'+roleOptions()+'</select></div></div>' +
         '<div id="rolePanelKeyword" hidden><div class="card"><h3>Role by keyword</h3>' +
-        '<p class="pn-muted">Config-only right now — keyword roles are not enforced by the bot backend yet.</p>' +
+        '<p class="pn-muted">No dashboard control for keyword roles yet — this panel is reference only.</p>' +
         '<div class="pn-row"><input class="pn-input" placeholder="Keyword" disabled style="flex:1 1 180px;width:auto">' +
         '<select class="pn-input" disabled style="flex:1 1 180px;width:auto">'+roleOptions()+'</select></div></div></div>' +
         '<div id="rolePanelAll" hidden>' + (rows.length ? tableHTML(rows) : emptyHTML("No roles returned by the bot.")) + "</div>";
       bindSegTabs(content,"roleTabs",function(tab){
         ["Join","Voice","Keyword","All"].forEach(function(n){
           var el=$("rolePanel"+n); if(el) el.hidden=n.toLowerCase()!==tab;
+        });
+      });
+
+      var saveBtn = $("autoroleSave");
+      if (!saveBtn) return;
+      var statusEl = $("autoroleStatus");
+      var countEl = $("autoroleCount");
+      var boxes = Array.prototype.slice.call(
+        content.querySelectorAll("[data-autorole-id]"));
+      function selectedIds() {
+        return boxes.filter(function (b) { return b.checked; })
+          .map(function (b) { return b.getAttribute("data-autorole-id"); });
+      }
+      function sameSet(a, b) {
+        if (a.length !== b.length) return false;
+        return a.every(function (x) { return b.indexOf(x) !== -1; });
+      }
+      function refreshState() {
+        var sel = selectedIds();
+        countEl.textContent = sel.length + " of 25 selected";
+        saveBtn.disabled = sameSet(sel, current) || sel.length > 25;
+        if (sel.length > 25) {
+          statusEl.className = "autorole-status error";
+          statusEl.textContent = "Pick at most 25 auto-roles.";
+        }
+      }
+      boxes.forEach(function (b) {
+        b.addEventListener("change", function () {
+          statusEl.className = "autorole-status";
+          statusEl.textContent = "";
+          refreshState();
+        });
+      });
+      refreshState();
+      saveBtn.addEventListener("click", function () {
+        var sel = selectedIds();
+        var saveGuildId = selectedGuildId();
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Saving…";
+        boxes.forEach(function (b) { b.disabled = true; });
+        statusEl.className = "autorole-status";
+        statusEl.textContent = "Saving auto-roles…";
+        apiPost("/api/config/autorole", { role_ids: sel }).then(function (data) {
+          // Success is only what the bot confirmed back, never assumed.
+          var confirmed = data && Array.isArray(data.autorole_role_ids)
+            ? data.autorole_role_ids.map(function (x) { return String(x); })
+            : (data && Array.isArray(data.role_ids)
+              ? data.role_ids.map(function (x) { return String(x); }) : null);
+          if (!confirmed) {
+            throw new Error("The bot did not confirm the saved auto-roles. " +
+              "Nothing is shown as saved — reload to see the real set.");
+          }
+          current = confirmed;
+          if (!stillOn("roles") || selectedGuildId() !== saveGuildId) return;
+          boxes.forEach(function (b) {
+            var id = b.getAttribute("data-autorole-id");
+            b.checked = current.indexOf(id) !== -1;
+            b.disabled = id === guildId;
+          });
+          saveBtn.textContent = "Save auto-roles";
+          statusEl.className = "autorole-status ok";
+          statusEl.textContent = current.length
+            ? "Saved. New members now get " + current.length +
+              (current.length === 1 ? " auto-role." : " auto-roles.")
+            : "Saved. No auto-roles on join now.";
+          toast("Auto-roles saved.");
+          refreshState();
+        }).catch(function (err) {
+          if (!stillOn("roles") || selectedGuildId() !== saveGuildId) return;
+          boxes.forEach(function (b) {
+            b.disabled = b.getAttribute("data-autorole-id") === guildId;
+          });
+          saveBtn.textContent = "Save auto-roles";
+          statusEl.className = "autorole-status error";
+          statusEl.textContent = "Not saved: " +
+            ((err && err.message) || "the bot API rejected the change.");
+          toast(statusEl.textContent, true);
+          refreshState();
         });
       });
     });

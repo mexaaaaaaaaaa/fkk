@@ -5,7 +5,13 @@
 //
 // Verification flow: if the OAuth cookie carries a guild id, the bot API is
 // told to complete verification and to store the member's tokens for the
-// member-backup system, then the user lands on /#verify-done.
+// member-backup system, then the user lands on /#verify-done. The bot's
+// one-time verify nonce (sealed into the OAuth cookie by login) is
+// forwarded in BOTH bot bodies — {guild_id, user_id, nonce} to
+// /api/verify/complete and {guild_id, user_id, nonce, ...} to
+// /api/members/store — per the contract in the bot's HARDENING.md. The
+// bot consumes it once per purpose; replay/expiry/wrong user is a 403
+// there and surfaces here as verify_failed/store_failed, never faked.
 // Normal login lands on /#servers.
 "use strict";
 
@@ -18,12 +24,29 @@ function stateMatches(a, b) {
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 }
 
+// One-time state, enforced server-side as well as by clearing the
+// cookie: a captured callback URL + cookie replayed against this
+// instance is rejected. Per-instance only (like the session jti
+// denylist); Discord authorization codes are themselves single-use,
+// which is the cross-instance backstop.
+const usedStates = new Map(); // sha256(state) -> exp
+function claimState(state, exp) {
+  const key = crypto.createHash("sha256").update(String(state)).digest("hex");
+  if (usedStates.has(key)) return false;
+  usedStates.set(key, exp);
+  if (usedStates.size > 5000) {
+    const now = Date.now();
+    for (const [k, v] of usedStates) if (now > v) usedStates.delete(k);
+  }
+  return true;
+}
+
 module.exports = async (req, res) => {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return lib.sendError(res, 405, "Method not allowed.");
   }
-  if (!lib.rateLimitOk(req, "auth-callback", 30, 60 * 1000)) return lib.tooMany(res, req);
+  if (!await lib.rateLimitOk(req, "auth-callback", 30, 60 * 1000)) return lib.tooMany(res, req);
   const { origin } = lib.requestOrigin(req);
   const url = new URL(req.url, origin);
   const code = url.searchParams.get("code");
@@ -35,7 +58,8 @@ module.exports = async (req, res) => {
   lib.clearOAuthCookie(req, res);
 
   if (!code || code.length > 512 || !oauth || !stateMatches(oauth.state, state) ||
-      !oauth.exp || Date.now() > oauth.exp) {
+      !oauth.exp || Date.now() > oauth.exp ||
+      !oauth.code_verifier || !claimState(state, oauth.exp)) {
     return lib.redirect(res, "/#servers?error=login_failed");
   }
 
@@ -44,7 +68,10 @@ module.exports = async (req, res) => {
   if (!clientId || !clientSecret || !lib.sessionSecretOk()) {
     return lib.sendError(res, 500,
       "Discord login is not configured on the server yet.",
-      "callback config missing: client id/secret or SESSION_SECRET < 32 chars");
+      "callback config missing: " +
+      ((!clientId || !clientSecret)
+        ? "DISCORD_CLIENT_ID/SECRET is not set"
+        : lib.sessionSecretProblem()));
   }
 
   let tokenData;
@@ -108,11 +135,16 @@ module.exports = async (req, res) => {
     // Verification: tell the bot, and store tokens for member backup.
     // The landing page must reflect what the bot actually confirmed —
     // never show "Verification complete" for a failed bot call.
+    // Forward the one-time nonce in both bodies when the verify link
+    // carried one. Absent (older link) the field is omitted entirely:
+    // the bot warns in compat mode and 403s once VERIFY_NONCE_REQUIRED=1.
+    const nonceField = lib.isVerifyNonce(oauth.verify_nonce)
+      ? { nonce: oauth.verify_nonce } : {};
     let verifyOk = false;
     try {
       const verifyRes = await lib.botFetch("/api/verify/complete", {
         method: "POST",
-        body: { guild_id: oauth.guild, user_id: user.id }
+        body: { guild_id: oauth.guild, user_id: user.id, ...nonceField }
       });
       verifyOk = verifyRes.ok;
       if (!verifyOk) console.error("verify/complete rejected", verifyRes.status);
@@ -128,7 +160,8 @@ module.exports = async (req, res) => {
           access_token: tokenData.access_token,
           refresh_token: tokenData.refresh_token || null,
           expires_in: tokenData.expires_in || null,
-          guild_id: oauth.guild
+          guild_id: oauth.guild,
+          ...nonceField
         }
       });
       storeOk = storeRes.ok;

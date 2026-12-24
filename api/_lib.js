@@ -18,6 +18,38 @@ const DISCORD_API = "https://discord.com/api/v10";
 // fails closed with a configuration error (by design).
 const MIN_SESSION_SECRET_LENGTH = 32;
 
+// Startup validation. A serverless function's module load is its
+// startup, so check here once and log a clear, secret-free error.
+// Production (VERCEL_ENV/NODE_ENV=production) with a missing or weak
+// secret is a hard configuration failure: every session-backed
+// endpoint then rejects with a 500 configuration error (see
+// requireSession) instead of a misleading 401, and seal() throws.
+// The secret value itself is never logged.
+function isProduction() {
+  return process.env.VERCEL_ENV === "production" ||
+    process.env.NODE_ENV === "production";
+}
+function sessionSecretProblem() {
+  const secret = process.env.SESSION_SECRET || "";
+  if (!secret) return "SESSION_SECRET is not set";
+  if (secret.length < MIN_SESSION_SECRET_LENGTH) {
+    return "SESSION_SECRET is shorter than " +
+      MIN_SESSION_SECRET_LENGTH + " characters";
+  }
+  return null;
+}
+(function validateSessionSecretAtStartup() {
+  const problem = sessionSecretProblem();
+  if (problem) {
+    console.error("[config] " + problem + ". Set SESSION_SECRET to at " +
+      "least " + MIN_SESSION_SECRET_LENGTH + " random characters in " +
+      "the deployment environment" +
+      (isProduction()
+        ? "; session-backed endpoints will reject requests until fixed."
+        : "."));
+  }
+})();
+
 function botApiUrl() {
   // NOTE (external dependency): the bot API origin is plain HTTP today.
   // The dashboard token and member tokens cross it in clear text until
@@ -196,10 +228,24 @@ function csrfOk(req) {
 }
 
 // ------------------------------------------------------------ rate limit
-// Basic per-instance token bucket (serverless instances each keep their
-// own map, so this is a brake, not a hard quota). Keyed by caller id
-// when known, else by client IP.
+// Fixed-window limit keyed by caller id when known, else by client IP.
+//
+// Shared store (preferred): when KV_REST_API_URL + KV_REST_API_TOKEN
+// (Vercel KV) or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
+// (Upstash Redis) are set, counters live in that Redis over its REST
+// API, so every serverless instance shares one quota. No npm
+// dependency: one pipeline request (INCR + PEXPIRE NX + PTTL).
+//
+// Limitation, honestly: with neither env pair set there is no shared
+// store available to this deployment, so the fallback is a
+// per-instance in-memory map — each warm serverless instance keeps
+// its own counters, so the effective limit is roughly
+// (limit x instance count). That is a brake against abuse, not a
+// hard quota. The same fallback applies if the KV store is
+// unreachable, so a KV outage degrades the limit instead of taking
+// the dashboard down; the outage is logged once per instance.
 const rateBuckets = new Map();
+let kvFallbackLogged = false;
 function clientIp(req) {
   // x-real-ip is set by the platform edge; x-forwarded-for is the fallback.
   const real = String(req.headers["x-real-ip"] || "").split(",")[0].trim();
@@ -207,8 +253,22 @@ function clientIp(req) {
   const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
   return fwd || (req.socket && req.socket.remoteAddress) || "unknown";
 }
-function rateLimitOk(req, bucket, limit, windowMs, callerId) {
-  const key = bucket + ":" + (callerId || clientIp(req));
+function kvConfig() {
+  const url = process.env.KV_REST_API_URL ||
+    process.env.UPSTASH_REDIS_REST_URL || "";
+  const token = process.env.KV_REST_API_TOKEN ||
+    process.env.UPSTASH_REDIS_REST_TOKEN || "";
+  if (!url || !token) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  } catch (e) { return null; }
+  return { url: url.replace(/\/+$/, ""), token };
+}
+function rateLimitBackend() {
+  return kvConfig() ? "shared-kv" : "per-instance-memory";
+}
+function rateLimitMemoryOk(req, key, limit, windowMs) {
   const now = Date.now();
   let entry = rateBuckets.get(key);
   if (!entry || now >= entry.resetAt) {
@@ -224,6 +284,50 @@ function rateLimitOk(req, bucket, limit, windowMs, callerId) {
     return false;
   }
   return true;
+}
+async function rateLimitKvOk(req, kv, key, limit, windowMs) {
+  // Hash the caller part so raw user ids / IPs are not stored as keys.
+  const digest = crypto.createHash("sha256").update(key).digest("hex").slice(0, 32);
+  const redisKey = "pn:rl:" + digest;
+  const res = await fetchWithTimeout(kv.url + "/pipeline", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + kv.token,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify([
+      ["INCR", redisKey],
+      ["PEXPIRE", redisKey, String(windowMs), "NX"],
+      ["PTTL", redisKey]
+    ])
+  }, 2000);
+  if (!res.ok) throw new Error("KV rate-limit store returned HTTP " + res.status);
+  const data = await res.json().catch(() => null);
+  const count = data && data[0] && Number(data[0].result);
+  const ttlMs = data && data[2] && Number(data[2].result);
+  if (!isFinite(count)) throw new Error("KV rate-limit store returned no count");
+  if (count > limit) {
+    req._rateRetryAfter = Math.max(1,
+      Math.ceil((isFinite(ttlMs) && ttlMs > 0 ? ttlMs : windowMs) / 1000));
+    return false;
+  }
+  return true;
+}
+async function rateLimitOk(req, bucket, limit, windowMs, callerId) {
+  const key = bucket + ":" + (callerId || clientIp(req));
+  const kv = kvConfig();
+  if (kv) {
+    try {
+      return await rateLimitKvOk(req, kv, key, limit, windowMs);
+    } catch (err) {
+      if (!kvFallbackLogged) {
+        kvFallbackLogged = true;
+        console.error("[rate-limit] shared KV store unavailable, " +
+          "falling back to per-instance limits: " + redactForLog(err.message));
+      }
+    }
+  }
+  return rateLimitMemoryOk(req, key, limit, windowMs);
 }
 function tooMany(res, req) {
   if (req && req._rateRetryAfter) {
@@ -242,7 +346,7 @@ function sessionSecret() {
   return process.env.SESSION_SECRET || "";
 }
 function sessionSecretOk() {
-  return sessionSecret().length >= MIN_SESSION_SECRET_LENGTH;
+  return sessionSecretProblem() === null;
 }
 function derivedKeys(secret) {
   const salt = Buffer.from("petalnodes-session-v2", "utf8");
@@ -257,8 +361,8 @@ function derivedKeys(secret) {
 function seal(payload) {
   const secret = sessionSecret();
   if (!sessionSecretOk()) {
-    throw new Error("SESSION_SECRET is not configured (needs >= " +
-      MIN_SESSION_SECRET_LENGTH + " characters)");
+    throw new Error(sessionSecretProblem() +
+      " (needs >= " + MIN_SESSION_SECRET_LENGTH + " characters)");
   }
   const keys = derivedKeys(secret);
   const iv = crypto.randomBytes(12);
@@ -387,6 +491,15 @@ async function refreshSessionIfNeeded(req, res, session) {
 // Auth gate for API handlers: session present (and refreshed/rotated if
 // due), else a 401 has already been sent and null is returned.
 async function requireSession(req, res) {
+  // Fail closed with a clear configuration error when the secret is
+  // missing/weak — in production this is a deployment mistake, not a
+  // user login problem, so it must not look like a 401.
+  if (!sessionSecretOk()) {
+    sendError(res, 500,
+      "The dashboard is not configured correctly. Please contact the owner.",
+      sessionSecretProblem());
+    return null;
+  }
   const session = getSession(req);
   if (!session) {
     sendError(res, 401, "Please log in with Discord first.");
@@ -579,6 +692,13 @@ function isSnowflake(v) {
   return typeof v === "string" && /^\d{5,25}$/.test(v);
 }
 
+// Bot-issued one-time verification nonce (secrets.token_urlsafe(32) =
+// 43 urlsafe chars; the bot rejects anything over 200). Shape check
+// only — the bot is the authority on validity/expiry/replay.
+function isVerifyNonce(v) {
+  return typeof v === "string" && /^[A-Za-z0-9_-]{16,200}$/.test(v);
+}
+
 module.exports = {
   SESSION_COOKIE,
   OAUTH_COOKIE,
@@ -600,10 +720,14 @@ module.exports = {
   redirect,
   csrfOk,
   rateLimitOk,
+  rateLimitBackend,
   tooMany,
   seal,
   unseal,
   sessionSecretOk,
+  sessionSecretProblem,
+  isProduction,
+  MIN_SESSION_SECRET_LENGTH,
   getSession,
   requireSession,
   refreshSessionIfNeeded,
@@ -617,5 +741,6 @@ module.exports = {
   botFetch,
   fetchWithTimeout,
   proxyBotResponse,
-  isSnowflake
+  isSnowflake,
+  isVerifyNonce
 };

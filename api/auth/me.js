@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
   }
   const session = await lib.requireSession(req, res);
   if (!session) return;
-  if (!lib.rateLimitOk(req, "auth-me", 120, 60 * 1000, session.uid)) {
+  if (!await lib.rateLimitOk(req, "auth-me", 120, 60 * 1000, session.uid)) {
     return lib.tooMany(res, req);
   }
   const isOwner = await isBotOwner(session).catch(() => false);

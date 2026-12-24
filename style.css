@@ -558,3 +558,16 @@ input,select,textarea{color-scheme:dark}
   .page-title{font-size:1.1rem;white-space:nowrap}
   #logoutBtn{padding:.45rem .7rem;font-size:.85rem}
 }
+
+/* Auto-role picker (Roles module) — charcoal + baby pink, no neon */
+.autorole-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:.6rem;margin:.9rem 0}
+.autorole-option{display:flex;align-items:center;gap:.65rem;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:.7rem .85rem;cursor:pointer;min-height:48px;min-width:0}
+.autorole-option:hover{border-color:var(--line-strong)}
+.autorole-option input{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:0}
+.autorole-option .autorole-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+.autorole-option .autorole-meta{flex:none;color:var(--muted);font-size:.82rem}
+.autorole-option:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.autorole-option:has(input:disabled){opacity:.55;cursor:default}
+.autorole-status{margin:.6rem 0 0;font-size:.92rem}
+.autorole-status.error{color:var(--bad)}
+.autorole-status.ok{color:var(--ok)}

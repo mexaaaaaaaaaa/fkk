@@ -97,7 +97,7 @@ module.exports = async (req, res) => {
       "Transcripts can only be opened with a normal browser link.");
   }
 
-  if (!lib.rateLimitOk(req, "transcript", 60, 60 * 1000)) {
+  if (!await lib.rateLimitOk(req, "transcript", 60, 60 * 1000)) {
     return errorPage(req, res, 429, "Too many requests",
       "Please wait a moment and open the transcript link again.");
   }
