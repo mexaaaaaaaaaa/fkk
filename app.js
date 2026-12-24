@@ -1042,6 +1042,8 @@
     staffnote: "Add a staff note", notes: "View staff notes", appeal: "Appeal a punishment",
     tempban: "Ban for a set duration", softban: "Ban and unban to clear messages",
     antinuke: "Anti-nuke protection settings", raidmode: "Toggle raid mode", panic: "Panic lock the server",
+    extraowner: "Manage extra owners (owner-only modules)", warden: "Warden delegated moderation grants",
+    container: "Channel/category templates", imageblock: "Blocked image hash/name/URL list",
     automod: "Automod settings", filter: "Manage filtered words", captcha: "Captcha verification settings",
     altconfig: "Anti-alt account settings", scamfilter: "Scam-link protection",
     autorole: "Auto-role on join", rr: "Reaction roles", rolespanel: "Post the roles panel",
@@ -2634,31 +2636,47 @@
     "One switch that locks the server down when something goes wrong.",
     function (content, data, save) {
       var cfg = sectionConfig(data, "panic");
-      var active = !!(data.active || cfg.active || cfg.enabled);
+      var live = isObj(data.live) ? data.live : {};
+      var active = live.panic_on === true;
+      var channels = Array.isArray(live.lockdown_channels) ? live.lockdown_channels : [];
+      var history = Array.isArray(live.history) ? live.history.slice().reverse() : [];
       content.innerHTML =
-        moduleHeadHTML("Panic Mode", "One switch that locks the server down when something goes wrong.",
+        moduleHeadHTML("Panic Mode",
+          "Owner-only lockdown (server owner + extra owners). Locks chat, " +
+          "commands, media, suggestions and counting, and raises verification " +
+          "to Highest. Previous permissions are restored on release.",
           badge(active ? "Panic active" : "Panic off", !active)) +
-        '<div class="card" style="margin-bottom:14px"><h3>' + (active ? "Server is locked down" : "Server is running normally") + "</h3>" +
-        '<p class="pn-muted">' + (active
-          ? "Panic mode is active. Lift it when the server is safe again."
-          : "Activating panic mode applies the lockdown options below immediately.") + "</p>" +
-        '<p style="margin-top:14px"><button type="button" class="btn ' + (active ? "btn-primary" : "btn-danger") +
-        ' btn-lg" id="panicToggle">' + (active ? "Lift panic mode" : "Activate panic mode") + "</button></p></div>" +
-        '<div class="card"><h3>Lockdown options</h3><div id="panicForm">' +
+        '<div class="card" style="margin-bottom:14px"><h3>' +
+        (active ? "Server is locked down" : "Server is running normally") + "</h3>" +
+        '<p class="pn-muted">' + (live.is_home_guild
+          ? (active ? "Panic mode is active. Lift it when the server is safe again."
+                    : "Activating panic mode locks the channels below immediately.")
+          : "Real lockdown runs on the home (Petalnodes) server; here only a " +
+            "request flag is stored and the bot reports it as not applied.") + "</p>" +
+        (channels.length
+          ? '<p class="pn-muted">Lockdown channels: ' + channels.map(function (c) {
+              return "#" + esc(c.name) + (c.locked ? " (locked)" : "");
+            }).join(", ") + "</p>"
+          : "") +
+        '<p style="margin-top:14px"><button type="button" class="btn ' +
+        (active ? "btn-primary" : "btn-danger") +
+        ' btn-lg" id="panicToggle">' +
+        (active ? "Lift panic mode" : "Activate panic mode") + "</button></p></div>" +
+        '<div class="card"><h3>Settings</h3><div id="panicForm">' +
         settingsFormHTML([
-          { key: "lock_channels", label: "Lock all channels", type: "toggle", help: "Members cannot send messages while panic is active." },
-          { key: "strip_dangerous_roles", label: "Strip dangerous roles", type: "toggle", help: "Temporarily remove Administrator / Manage roles from non-whitelisted members." },
-          { key: "pause_joins", label: "Pause new joins", type: "toggle", help: "New members are held at verification until panic lifts." },
-          { key: "notify_owner", label: "Notify owner", type: "toggle", help: "DM the server owner when panic is activated or lifted." },
-          { key: "alert_channel_id", label: "Alert channel ID", type: "text", placeholder: "Channel ID for panic alerts" },
-          { key: "reason", label: "Default reason", type: "text", placeholder: "Shown in the lockdown notice" }
-        ], cfg) + "</div></div>";
-      attachSaveBar(content, function (values) { return save(values, "Panic options saved."); });
+          { key: "enabled", label: "Panic module enabled", type: "toggle",
+            help: "When off, dashboard lockdown requests are stored but not applied." }
+        ], cfg) + "</div></div>" +
+        listSectionHTML("History", history.map(function (h) {
+          return { action: h.action, applied: h.applied ? "yes" : "no",
+                   reason: h.reason || "", at: h.at };
+        }), "No panic actions yet.");
+      attachSaveBar(content, function (values) { return save(values, "Panic settings saved."); });
       $("panicToggle").addEventListener("click", function () {
         var action = active ? "release" : "lockdown";
         confirmDialog(active ? "Lift panic mode?" : "Activate panic mode?",
-          active ? "Channels and roles return to normal."
-                 : "This locks the server down immediately using the options below.",
+          active ? "Chat permissions and verification return to normal."
+                 : "This locks chat channels down immediately.",
           active ? "Lift panic" : "Activate panic",
           function () {
             save(Object.assign({ action: action }, collectSettings(content)),
@@ -2706,72 +2724,139 @@
     });
 
   var renderImageblock = consoleModule("imageblock", "imageblock", "Image Block",
-    "Blocks unsafe, scam and invite images before members see them.",
+    "Blocks listed image hashes, file names and URLs before members see them.",
     function (content, data, save) {
       var cfg = sectionConfig(data, "imageblock");
-      var blocked = pickArray(data, ["recent_blocked", "blocked", "recent"]);
+      var live = isObj(data.live) ? data.live : {};
+      var blocked = Array.isArray(live.recent_blocked) ? live.recent_blocked : [];
+      function lines(values) {
+        return (Array.isArray(values) ? values : []).join("\n");
+      }
       content.innerHTML =
-        moduleHeadHTML("Image Block", "Blocks unsafe, scam and invite images before members see them.") +
-        segTabsHTML("ibTabs",[["blocklist","Blocklist"],["settings","Settings"],["test","Test"],["maintenance","Maintenance"]],"settings") +
-        '<div id="ibPanelBlocklist" hidden>' + listSectionHTML("Recently blocked", blocked, "No blocked images reported yet.") + "</div>" +
-        '<div id="ibPanelSettings"><div class="card"><h3>Scanning</h3><div id="ibForm">' +
+        moduleHeadHTML("Image Block",
+          "Every posted attachment is checked against the blocked hash, " +
+          "file-name and URL lists. Matches are acted on and logged. " +
+          "Staff, the owner and extra owners are exempt.") +
+        '<div class="card"><h3>Scanning</h3><div id="ibForm">' +
         settingsFormHTML([
           { key: "enabled", label: "Image Block enabled", type: "toggle" },
-          { key: "scan_attachments", label: "Scan uploaded images", type: "toggle" },
-          { key: "scan_embeds", label: "Scan embed / link images", type: "toggle" },
-          { key: "block_nsfw", label: "Block NSFW images", type: "toggle" },
-          { key: "block_scam", label: "Block scam / fake-giveaway images", type: "toggle" },
-          { key: "block_invites", label: "Block invite QR / link images", type: "toggle" },
           { key: "action", label: "When blocked", type: "segmented",
-            options: [["delete", "Delete"], ["warn", "Delete + warn"], ["timeout", "Delete + timeout"]] },
-          { key: "whitelist_channel_ids", label: "Whitelisted channel IDs", type: "textarea",
-            placeholder: "One channel ID per line — images there are not scanned" }
-        ], cfg) + "</div></div></div>" +
-        '<div id="ibPanelTest" hidden><div class="card"><h3>Test an image URL</h3>' +
-        '<p class="pn-muted">Config-only test: paste a URL to check its shape. Live scanning verdicts need the bot backend.</p>' +
-        '<div class="pn-row"><input class="pn-input" id="ibTestUrl" placeholder="https://…/image.png" style="flex:1 1 240px;width:auto">' +
-        '<button type="button" class="btn btn-primary" id="ibTestBtn">Check</button></div>' +
-        '<div class="tool-result" id="ibTestResult" style="margin-top:12px">Waiting for a URL…</div></div></div>' +
-        '<div id="ibPanelMaintenance" hidden><div class="card"><h3>Maintenance</h3>' +
-        '<p class="pn-muted">Clear the recent-blocked list stored by the bot.</p>' +
-        '<button type="button" class="btn btn-ghost" id="ibClear">Clear recent blocked</button></div></div>';
-      bindSegTabs(content,"ibTabs",function(tab){
-        ["Blocklist","Settings","Test","Maintenance"].forEach(function(n){
-          var el=$("ibPanel"+n); if(el) el.hidden=n.toLowerCase()!==tab;
-        });
+            options: [["delete", "Delete"], ["alert_only", "Alert only"],
+                      ["warn", "Delete + warn"], ["timeout", "Delete + timeout"],
+                      ["kick", "Delete + kick"], ["ban", "Delete + ban"]] },
+          { key: "alert_channel_id", label: "Alert channel ID", type: "text",
+            placeholder: "Optional — defaults to the automod log" }
+        ], cfg) +
+        '<div class="pn-field"><label for="ibHashes">Blocked image hashes (sha256, one per line)</label>' +
+        '<textarea class="pn-input" id="ibHashes" data-cfg-field="blocked_hashes" data-cfg-type="textarea" rows="4" placeholder="64-char hex hash, or an 8+ char prefix">' +
+        esc(lines(cfg.blocked_hashes)) + "</textarea></div>" +
+        '<div class="pn-field"><label for="ibNames">Blocked file names (one per line)</label>' +
+        '<textarea class="pn-input" id="ibNames" data-cfg-field="blocked_names" data-cfg-type="textarea" rows="4" placeholder="scam-giveaway.png">' +
+        esc(lines(cfg.blocked_names)) + "</textarea></div>" +
+        '<div class="pn-field"><label for="ibUrls">Blocked image URLs / domains (one per line)</label>' +
+        '<textarea class="pn-input" id="ibUrls" data-cfg-field="blocked_urls" data-cfg-type="textarea" rows="3" placeholder="evil.example/scam.png">' +
+        esc(lines(cfg.blocked_urls)) + "</textarea></div>" +
+        '<div class="pn-field"><label for="ibAllow">Allowlisted channel IDs (one per line)</label>' +
+        '<textarea class="pn-input" id="ibAllow" data-cfg-field="allowlisted_channel_ids" data-cfg-type="textarea" rows="2" placeholder="Images there are not scanned">' +
+        esc(lines(cfg.allowlisted_channel_ids)) + "</textarea></div>" +
+        "</div></div>" +
+        listSectionHTML("Recently blocked", blocked.map(function (b) {
+          return { user: b.user_name || b.user_id, channel: b.channel,
+                   file: b.filename || "", matched: b.matched,
+                   action: b.action, at: b.created_at };
+        }), "No blocked images yet.");
+      attachSaveBar(content, function (values) {
+        function splitLines(id) {
+          return $(id).value.split("\n").map(function (v) { return v.trim(); })
+            .filter(Boolean);
+        }
+        values.blocked_hashes = splitLines("ibHashes");
+        values.blocked_names = splitLines("ibNames");
+        values.blocked_urls = splitLines("ibUrls");
+        values.allowlisted_channel_ids = splitLines("ibAllow");
+        if (!values.alert_channel_id) values.alert_channel_id = null;
+        return save(values, "Image Block settings saved.");
       });
-      $("ibTestBtn").addEventListener("click",function(){
-        var v=$("ibTestUrl").value.trim();
-        $("ibTestResult").textContent = /^https:\/\/.+\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(v)
-          ? "Looks like a direct image URL — it would be scanned when posted."
-          : "Not a direct image URL — embeds/links are scanned only if that toggle is on.";
-      });
-      $("ibClear").addEventListener("click",function(){
-        save({action:"clear_recent"},"Recent blocked list cleared.")
-          .then(function(){ if(stillOn("imageblock")) navigate("imageblock"); }).catch(function(){});
-      });
-      attachSaveBar(content, function (values) { return save(values, "Image Block settings saved."); });
     });
 
   var renderWarden = consoleModule("warden", "warden", "Warden",
-    "Always-on guard for raids, spam waves and fresh alt accounts.",
+    "Delegate one moderation capability to a member — no Discord permission needed.",
     function (content, data, save) {
       var cfg = sectionConfig(data, "warden");
+      var live = isObj(data.live) ? data.live : {};
+      var grants = Array.isArray(live.grants) ? live.grants : [];
+      var audit = Array.isArray(live.audit) ? live.audit : [];
+      var capabilities = Array.isArray(live.capabilities) && live.capabilities.length
+        ? live.capabilities : ["ban", "kick", "timeout", "mute", "warn"];
+      var grantRows = grants.length ? grants.map(function (g) {
+        return '<div class="pn-row"><span style="flex:1 1 auto"><strong>' +
+          esc(g.user_name || g.user_id) + "</strong> — " + esc(g.capability) +
+          ' <span class="pn-muted">(' + esc(g.used_last_hour || 0) + "/" +
+          esc(g.rate_per_hour) + " used this hour" +
+          (g.in_guild ? "" : ", not in server") + ")</span></span>" +
+          '<button type="button" class="btn btn-danger btn-sm" data-warden-revoke="' +
+          esc(g.id) + '">Revoke</button></div>';
+      }).join("") : '<p class="pn-muted">No Warden grants yet.</p>';
       content.innerHTML =
-        moduleHeadHTML("Warden", "Always-on guard for raids, spam waves and fresh alt accounts.") +
-        '<div class="card"><h3>Guard rules</h3><div id="wardenForm">' +
+        moduleHeadHTML("Warden",
+          "Owner-only module (server owner + extra owners). A grant lets one " +
+          "member use exactly one moderation capability — ban, kick, timeout, " +
+          "mute or warn — without the Discord permission, rate-capped per " +
+          "hour. Every use is audit-logged below.",
+          badge(cfg.enabled ? "Warden on" : "Warden off", !!cfg.enabled)) +
+        '<div class="card" style="margin-bottom:14px"><div id="wardenForm">' +
         settingsFormHTML([
-          { key: "enabled", label: "Warden enabled", type: "toggle" },
-          { key: "anti_raid", label: "Anti-raid join detection", type: "toggle", help: "A burst of joins triggers slowmode and verification holds." },
-          { key: "anti_spam", label: "Anti-spam", type: "toggle", help: "Repeated messages and mention floods are removed." },
-          { key: "mention_limit", label: "Mention limit per message", type: "number", placeholder: "5" },
-          { key: "new_account_days", label: "Minimum account age (days)", type: "number", placeholder: "7" },
-          { key: "join_rate_limit", label: "Joins per minute before raid mode", type: "number", placeholder: "10" },
-          { key: "action", label: "Response", type: "segmented",
-            options: [["alert", "Alert only"], ["timeout", "Timeout"], ["kick", "Kick"], ["ban", "Ban"]] },
-          { key: "alert_channel_id", label: "Alert channel ID", type: "text", placeholder: "Channel ID for warden alerts" }
-        ], cfg) + "</div></div>";
+          { key: "enabled", label: "Warden enabled", type: "toggle",
+            help: "Turning this off suspends every grant without deleting it." }
+        ], cfg) + "</div></div>" +
+        '<div class="card" style="margin-bottom:14px"><h3>Grants</h3>' +
+        grantRows +
+        '<div class="pn-row" style="margin-top:12px;flex-wrap:wrap">' +
+        '<input class="pn-input" id="wardenUserId" inputmode="numeric" ' +
+        'placeholder="Member user ID" style="flex:1 1 180px;width:auto">' +
+        '<select class="pn-input" id="wardenCapability" style="width:auto">' +
+        capabilities.map(function (cap) {
+          return '<option value="' + esc(cap) + '">' + esc(cap) + "</option>";
+        }).join("") + "</select>" +
+        '<input class="pn-input" id="wardenRate" type="number" min="1" max="100" ' +
+        'value="5" title="Max uses per hour" style="width:90px">' +
+        '<button type="button" class="btn btn-primary" id="wardenGrant">Grant</button>' +
+        "</div>" +
+        '<p class="pn-muted">Rate cap is per hour. Warden members cannot act on ' +
+        "the owner, extra owners, or staff-permission holders.</p></div>" +
+        listSectionHTML("Audit trail", audit.map(function (a) {
+          return { actor: a.actor_id, target: a.target_id,
+                   capability: a.capability, result: a.result,
+                   reason: a.reason || "", at: a.created_at };
+        }), "No Warden actions yet.");
       attachSaveBar(content, function (values) { return save(values, "Warden settings saved."); });
+      $("wardenGrant").addEventListener("click", function () {
+        var id = $("wardenUserId").value.trim();
+        if (!/^\d{5,25}$/.test(id)) { toast("Enter a valid Discord user ID.", true); return; }
+        var capability = $("wardenCapability").value;
+        var rate = Math.max(1, Math.min(100, Number($("wardenRate").value) || 5));
+        confirmDialog("Grant Warden " + capability + "?",
+          "User " + id + " will be able to " + capability + " members without " +
+          "the Discord permission, up to " + rate + " times per hour.",
+          "Grant", function () {
+            save({ action: "grant", user_id: id, capability: capability,
+                   rate_per_hour: rate }, "Warden grant given.")
+              .then(function () { if (stillOn("warden")) navigate("warden"); })
+              .catch(function () {});
+          });
+      });
+      content.querySelectorAll("[data-warden-revoke]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var grantId = btn.getAttribute("data-warden-revoke");
+          confirmDialog("Revoke this Warden grant?",
+            "The member loses this capability immediately.",
+            "Revoke", function () {
+              save({ action: "revoke", grant_id: grantId }, "Warden grant revoked.")
+                .then(function () { if (stillOn("warden")) navigate("warden"); })
+                .catch(function () {});
+            }, true);
+        });
+      });
     });
 
   var renderVoicehubs = consoleModule("voicehubs", "voicehubs", "Voice Hubs",
@@ -2866,13 +2951,18 @@
     });
   }
   function drawContainers(content, data, connected, errMsg) {
-    var saved = pickArray(data, ["containers", "templates", "saved"]);
+    var live = isObj(data.live) ? data.live : {};
+    var saved = Array.isArray(live.saved) ? live.saved
+      : pickArray(data, ["containers", "saved"]);
+    var templates = Array.isArray(live.templates) ? live.templates : [];
     var blocks = [{ type: "heading", text: "Welcome to Petalnodes" },
                   { type: "text", text: "Pick a plan below, or open a ticket and we will help you choose." },
                   { type: "button", label: "Open a ticket", style: "pink" }];
     var accent = (sectionConfig(data, "containers").accent_color) || "#E85D8A";
     content.innerHTML =
-      moduleHeadHTML("Containers", "Build rich Discord messages from blocks, preview them live, then save or send.",
+      moduleHeadHTML("Containers",
+        "Channel templates that really create a category + channels, plus " +
+        "rich message containers you can save and post.",
         connected ? badge("Connected", true) : badge("Not connected yet", false)) +
       (connected ? "" :
         '<div class="card" style="margin-bottom:14px;border-style:dashed"><strong>Not connected yet.</strong> ' +
@@ -2880,6 +2970,30 @@
         (errMsg ? " (" + esc(errMsg) + ")" : "") +
         ". You can still build, preview and copy the JSON — Save and Send unlock when the backend is live.</span> " +
         '<button type="button" class="btn btn-ghost btn-sm" data-retry="containers">Retry</button></div>') +
+      '<div class="card" style="margin-bottom:14px"><h3>Channel templates</h3>' +
+      '<p class="pn-muted">Applying a template creates its category and channels ' +
+      "for real (existing channels are skipped). One channel per line: " +
+      "<code>text:general</code>, <code>voice:lounge</code>, " +
+      "<code>text:staff:private</code>.</p>" +
+      (templates.length ? templates.map(function (t) {
+        var chans = Array.isArray(t.channels) ? t.channels : [];
+        return '<div class="pn-row"><span style="flex:1 1 auto"><strong>' +
+          esc(t.name) + '</strong> <span class="pn-muted">' +
+          esc(chans.map(function (c) { return c.type + ":" + c.name; }).join(", ")) +
+          '</span></span>' +
+          '<button type="button" class="btn btn-primary btn-sm" data-template-apply="' +
+          esc(t.name) + '"' + (connected ? "" : " disabled") + ">Apply</button>" +
+          '<button type="button" class="btn btn-danger btn-sm" data-template-delete="' +
+          esc(t.name) + '"' + (connected ? "" : " disabled") + ">Delete</button></div>";
+      }).join("") : '<p class="pn-muted">No channel templates yet.</p>') +
+      '<div class="pn-field" style="margin-top:12px"><label for="tplName">Template name</label>' +
+      '<input class="pn-input" id="tplName" placeholder="e.g. support"></div>' +
+      '<div class="pn-field"><label for="tplSpec">Channels (one per line)</label>' +
+      '<textarea class="pn-input" id="tplSpec" rows="4" ' +
+      'placeholder="text:general\nvoice:lounge\ntext:staff:private"></textarea></div>' +
+      '<button type="button" class="btn btn-primary" id="tplSave"' +
+      (connected ? "" : ' disabled title="Backend not connected yet"') +
+      ">Save template</button></div>" +
       '<div class="builder-grid"><div class="card"><h3>Message blocks</h3>' +
       '<div class="pn-field"><label for="contName">Container name</label>' +
       '<input class="pn-input" id="contName" placeholder="e.g. Welcome panel"></div>' +
@@ -2900,7 +3014,11 @@
       '<button type="button" class="btn btn-ghost" id="contCopy">Copy JSON</button></div></div>' +
       '<div><h3 class="pn-section-title" style="margin-top:0">Live preview</h3>' +
       '<div class="discord-preview" id="contPreview"></div>' +
-      (saved.length ? listSectionHTML("Saved containers", saved, "") : "") +
+      (saved.length ? listSectionHTML("Saved message containers", saved.map(function (x) {
+        return { name: x.name || "Untitled",
+                 blocks: Array.isArray(x.blocks) ? x.blocks.length : 0,
+                 saved_at: x.saved_at || "" };
+      }), "") : "") +
       "</div></div>";
     bindRetry(content);
 
@@ -3005,9 +3123,47 @@
       copyText(JSON.stringify(containerJSON(), null, 2), "Container JSON copied.");
     });
     if (connected) {
+      $("tplSave").addEventListener("click", function () {
+        var name = $("tplName").value.trim();
+        var spec = $("tplSpec").value.trim();
+        if (!name || !spec) { toast("Give the template a name and channels.", true); return; }
+        postToast(consolePath("containers"),
+          { action: "save_template", name: name, spec: spec },
+          "Template saved.")
+          .then(function () { if (stillOn("containers")) navigate("containers"); })
+          .catch(function () {});
+      });
+      content.querySelectorAll("[data-template-apply]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var name = btn.getAttribute("data-template-apply");
+          confirmDialog("Apply container template?",
+            "This creates the category and channels for '" + name + "' now.",
+            "Apply", function () {
+              postToast(consolePath("containers"),
+                { action: "apply_template", name: name }, "Template applied.")
+                .then(function () { if (stillOn("containers")) navigate("containers"); })
+                .catch(function () {});
+            });
+        });
+      });
+      content.querySelectorAll("[data-template-delete]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var name = btn.getAttribute("data-template-delete");
+          confirmDialog("Delete container template?",
+            "Template '" + name + "' will be deleted. Existing channels stay.",
+            "Delete", function () {
+              postToast(consolePath("containers"),
+                { action: "delete_template", name: name }, "Template deleted.")
+                .then(function () { if (stillOn("containers")) navigate("containers"); })
+                .catch(function () {});
+            }, true);
+        });
+      });
       $("contSave").addEventListener("click", function () {
         postToast(consolePath("containers"), { action: "save", container: containerJSON() },
-          "Container saved.").catch(function () {});
+          "Container saved.")
+          .then(function () { if (stillOn("containers")) navigate("containers"); })
+          .catch(function () {});
       });
       $("contSend").addEventListener("click", function () {
         var channelId = $("contChannel").value.trim();
