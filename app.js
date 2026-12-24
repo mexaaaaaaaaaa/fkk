@@ -3780,6 +3780,27 @@
       bindRetry(content);
     });
   }
+  function chillCardHTML(data) {
+    var chill = isObj(data.chill) ? data.chill : {};
+    var on = !!chill.enabled;
+    var where = chill.channel_name
+      ? "in <strong>" + esc(chill.channel_name) + "</strong>"
+      : "— create a voice channel named <strong>chill vc</strong> first";
+    var status = !on ? "Off"
+      : chill.mode === "chill" ? "Playing lofi now"
+      : chill.mode === "user" ? "Paused while a user session plays"
+      : "Starting";
+    return '<div class="card" style="margin-bottom:14px">' +
+      '<div class="pn-row" style="justify-content:space-between">' +
+      '<h3 style="margin:0">24/7 chill lofi</h3>' + badge(status, on) + "</div>" +
+      '<p class="pn-muted">The bot stays ' + where + " and plays soft lofi " +
+      "around the clock, even when nobody is listening. When someone plays " +
+      "music in another voice channel the lofi pauses and resumes there " +
+      "afterwards — one bot can only be in one voice channel per server.</p>" +
+      '<button type="button" class="btn ' + (on ? "btn-ghost" : "btn-primary") +
+      '" id="musicChillToggle">' + (on ? "Turn chill lofi off" : "Turn chill lofi on") +
+      "</button></div>";
+  }
   function drawMusic(content, data) {
     var head = moduleHeadHTML("Music",
       "Play and control music in your voice channels. Soft volume " +
@@ -3860,6 +3881,7 @@
       [["off", "Off"], ["track", "This track"], ["queue", "Whole queue"]].map(function (o) {
         return '<option value="' + o[0] + '"' + (loop === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
       }).join("") + "</select></div></div>" +
+      chillCardHTML(data) +
       '<div class="card" style="margin-bottom:14px"><h3>Play a song</h3>' +
       '<p class="pn-muted">Join a voice channel in Discord first — the bot joins your channel and queues the song.</p>' +
       '<div class="pn-row"><input class="pn-input" id="musicQuery" type="search" ' +
@@ -3882,6 +3904,12 @@
       }).catch(function () { /* error already toasted */ });
     }
     $("musicRefresh").addEventListener("click", function () { renderMusic(content); });
+    var chillToggle = $("musicChillToggle");
+    if (chillToggle) chillToggle.addEventListener("click", function () {
+      var on = isObj(data.chill) && data.chill.enabled;
+      control({ action: on ? "chill_off" : "chill_on" },
+        on ? "Chill lofi off." : "Chill lofi on.");
+    });
     function play() {
       var query = $("musicQuery").value.trim();
       if (!query) { toast("Type a song name or link first.", true); return; }
