@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;0,900;1,600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261224c">
 </head>
 <body>
 
@@ -32,7 +32,7 @@
         <a href="#docs" data-nav-route="docs">Docs</a>
       </nav>
       <div class="nav-actions">
-        <a id="navServers" class="btn btn-ghost" href="#servers" hidden>My Servers</a>
+        <a id="navServers" class="btn btn-ghost" href="#servers">Dashboard</a>
         <span id="navUser" class="nav-user" hidden>
           <img id="navUserAvatar" class="nav-user-avatar" alt="" width="28" height="28">
           <span id="navUserName" class="nav-user-name"></span>
@@ -82,8 +82,8 @@
             Add to Discord
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
+          <a class="btn btn-ghost btn-lg" href="#servers">Open Dashboard</a>
           <a class="btn btn-ghost btn-lg" href="/api/auth/login">Login with Discord</a>
-          <a class="btn btn-ghost btn-lg" href="#features">Explore features</a>
         </div>
 
         <div class="live-console" id="liveConsole" aria-label="Live bot console">
@@ -581,6 +581,6 @@
   </div>
 </div>
 
-<script src="app.js" defer></script>
+<script src="app.js?v=20261224c" defer></script>
 </body>
 </html>

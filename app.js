@@ -745,7 +745,7 @@
 
   function updateUserNav() {
     var user = state.user;
-    [["navUser", "navUserAvatar", "navUserName", "navLogin", "navServers"],
+    [["navUser", "navUserAvatar", "navUserName", "navLogin", null],
      ["dashUser", "dashUserAvatar", "dashUserName", "dashLogin", null]].forEach(function (ids) {
       var wrap = $(ids[0]);
       if (wrap) show(wrap, !!user);
