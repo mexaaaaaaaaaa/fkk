@@ -94,7 +94,11 @@
       ".music-queue-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line,#EBDCC8)}",
       ".music-queue-main{min-width:0;flex:1}",
       ".music-queue-title{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      "input[type=range].music-volume{accent-color:#E57FA6;flex:1 1 160px;min-width:140px}"
+      "input[type=range].music-volume{accent-color:#E57FA6;flex:1 1 160px;min-width:140px}",
+      ".pn-card{background:var(--card,#fff);border:1px solid var(--line,#EBDCC8);border-radius:16px;padding:18px;margin-bottom:14px}",
+      ".pn-card textarea,.pn-card input{width:100%;padding:10px 12px;border:1px solid var(--line,#EBDCC8);border-radius:10px;background:var(--card,#fff);color:inherit;font:inherit;box-sizing:border-box;margin:6px 0 12px}",
+      ".pn-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}",
+      ".pn-stat{border:1px solid var(--line,#EBDCC8);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px}"
     ].join("\n");
     document.head.appendChild(s);
   }
@@ -172,6 +176,7 @@
     containers: '<path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
     voicehubs: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
     music: '<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
+    serverpage: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
     serverlog: '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="1.4"/>',
     check: '<path d="m4.5 12.5 5 5 10-11"/>',
     plug: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v5"/>',
@@ -1410,7 +1415,7 @@
   // renderer; the new console sections join the group they belong to.
   var MODULE_GROUPS = [
     ["Server", [["overview", "Overview"], ["profile", "Server Profile"], ["bot", "Bot"], ["features", "Features"],
-                ["settings", "Settings"]]],
+                ["settings", "Settings"], ["serverpage", "Server Page", "New"]]],
     ["Protection", [["security", "Security"], ["panic", "Panic Mode", "New"],
                     ["antibetray", "Anti-Betray", "New"], ["automod", "Automod"],
                     ["imageblock", "Image Block", "New"], ["warden", "Warden", "New"]]],
@@ -2938,6 +2943,111 @@
     });
   }
 
+  // Server Web Page: real guild page state from the bot API. Description
+  // and the saved page link are editable here; category/traits/about/
+  // social/publish are owner-only in Discord, so those fields save as a
+  // clearly labelled draft for copy-paste — never shown as applied.
+  function renderServerPage(content) {
+    return apiGet("/api/serverpage").then(function (data) {
+      if (!stillOn("serverpage")) return;
+      drawServerPage(content, isObj(data) ? data : {});
+    }).catch(function (err) {
+      if (!stillOn("serverpage")) return;
+      content.innerHTML = moduleHeadHTML("Server Page",
+        "Your server's public Discord web page.") +
+        emptyHTML(err.message || "Could not load the server page.", "serverpage");
+      bindRetry(content);
+    });
+  }
+  function drawServerPage(content, data) {
+    var draft = isObj(data.draft) ? data.draft : {};
+    function flag(label, on) {
+      return '<div class="pn-stat"><span>' + esc(label) + "</span><strong>" +
+        (on ? "Yes" : "No") + "</strong></div>";
+    }
+    var banner = data.banner_url
+      ? '<img src="' + esc(data.banner_url) + '" alt="" style="width:100%;border-radius:14px;margin-bottom:14px">'
+      : "";
+    var pageLink = data.page_url
+      ? '<p>Web page: <a href="' + esc(data.page_url) + '" target="_blank" rel="noopener">' +
+        esc(data.page_url) + "</a></p>"
+      : '<p class="pn-muted">No published page link saved yet. Publish in Discord ' +
+        "Server Settings, then paste the link below.</p>";
+    content.innerHTML = moduleHeadHTML("Server Page",
+      "Your server's public Discord web page. Description edits apply on " +
+      "Discord directly; category, traits, about, social links and " +
+      "publishing are owner-only in Discord settings.") +
+      banner +
+      '<div class="pn-card"><h4>' + esc(data.name || "Server") + "</h4>" +
+      '<p class="pn-muted">' + esc(String(data.member_count || 0)) +
+      " members · Boost level " + esc(String(data.premium_tier || 0)) + "</p>" +
+      pageLink +
+      '<div class="pn-stats">' +
+      flag("Community", data.is_community) +
+      flag("Discoverable", data.is_discoverable) +
+      flag("Banner unlocked", data.has_banner_feature) +
+      "</div></div>" +
+      '<div class="pn-card"><h4>Description (applies on Discord)</h4>' +
+      '<textarea id="spDescription" maxlength="300" rows="3" ' +
+      'placeholder="Short server description (max 300 characters)">' +
+      esc(data.description || "") + "</textarea>" +
+      '<p style="margin-top:12px"><button type="button" class="btn btn-primary" ' +
+      'id="spSaveDescription">Save description</button></p>' +
+      '<label for="spPageUrl"><strong>Published page link</strong></label>' +
+      '<input id="spPageUrl" type="url" placeholder="https://discord.com/servers/..." value="' +
+      esc(data.page_url || "") + '">' +
+      '<p style="margin-top:12px"><button type="button" class="btn btn-ghost" ' +
+      'id="spSaveUrl">Save link</button></p>' +
+      '<p class="pn-muted">Banner, icon and cover image: attach an image in ' +
+      "Discord with <code>!serverpage banner</code> / <code>icon</code> / " +
+      "<code>cover</code>.</p></div>" +
+      '<div class="pn-card"><h4>Owner-only fields (draft)</h4>' +
+      '<p class="pn-muted">Discord does not let bots set these. Prepare the ' +
+      "text here, then paste it in Server Settings → Server Web Page.</p>" +
+      '<label for="spCategory"><strong>Category</strong></label>' +
+      '<input id="spCategory" type="text" value="' + esc(draft.category || "") + '">' +
+      '<label for="spTraits"><strong>Traits / tags</strong></label>' +
+      '<input id="spTraits" type="text" placeholder="gaming, hosting, friendly" value="' +
+      esc(draft.traits || "") + '">' +
+      '<label for="spAbout"><strong>About your community</strong></label>' +
+      '<textarea id="spAbout" rows="4" maxlength="2400">' +
+      esc(draft.about || "") + "</textarea>" +
+      '<label for="spReasons"><strong>Reasons to join</strong></label>' +
+      '<textarea id="spReasons" rows="3" maxlength="1000">' +
+      esc(draft.reasons_to_join || "") + "</textarea>" +
+      '<label for="spSocial"><strong>Social links</strong></label>' +
+      '<textarea id="spSocial" rows="2" placeholder="One link per line">' +
+      esc(draft.social_links || "") + "</textarea>" +
+      '<p style="margin-top:12px"><button type="button" class="btn btn-primary" ' +
+      'id="spSaveDraft">Save draft</button></p></div>' +
+      '<div class="pn-card"><h4>Owner steps in Discord</h4><ol>' +
+      "<li>Server Settings → Enable Community (if not already on).</li>" +
+      "<li>Server Settings → Server Web Page (beta, when Discord rolls it out).</li>" +
+      "<li>Pick category + subcategories, add traits.</li>" +
+      "<li>Paste About, Reasons to join and social links from the draft above.</li>" +
+      "<li>Set the cover image, then Publish.</li>" +
+      "<li>Paste the published link above so it shows here and in the bot.</li>" +
+      "</ol></div>";
+    function reload() { renderServerPage(content); }
+    $("spSaveDescription").addEventListener("click", function () {
+      postToast("/api/serverpage", { action: "description",
+        description: $("spDescription").value }, "Description updated.")
+        .then(reload).catch(function () {});
+    });
+    $("spSaveUrl").addEventListener("click", function () {
+      postToast("/api/serverpage", { action: "seturl",
+        page_url: $("spPageUrl").value }, "Page link saved.")
+        .then(reload).catch(function () {});
+    });
+    $("spSaveDraft").addEventListener("click", function () {
+      postToast("/api/serverpage", { action: "draft",
+        category: $("spCategory").value, traits: $("spTraits").value,
+        about: $("spAbout").value, reasons_to_join: $("spReasons").value,
+        social_links: $("spSocial").value }, "Draft saved.")
+        .then(reload).catch(function () {});
+    });
+  }
+
   var RENDERERS = {
     profile: renderServerProfile,
     overview: renderOverview,
@@ -2968,6 +3078,7 @@
     containers: renderContainers,
     voicehubs: renderVoicehubs,
     music: renderMusic,
+    serverpage: renderServerPage,
     serverlog: renderServerlog
   };
 

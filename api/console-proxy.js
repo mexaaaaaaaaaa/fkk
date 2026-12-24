@@ -9,14 +9,14 @@ const GET_PATHS = new Set([
   "/api/tickets", "/api/transcripts", "/api/moderation", "/api/logs",
   "/api/analytics", "/api/economy", "/api/giveaways", "/api/suggestions",
   "/api/roles", "/api/leveling", "/api/automations", "/api/plans",
-  "/api/music/state"
+  "/api/music/state", "/api/serverpage"
 ]);
 const POST_PATHS = new Set([
   "/api/config/welcome", "/api/config/antinuke", "/api/config/automod",
   "/api/config/captcha", "/api/config/raidmode", "/api/plans",
   "/api/announce", "/api/setup", "/api/panel", "/api/commands/toggle",
   "/api/features", "/api/tickets/action", "/api/moderation/action",
-  "/api/embed/send", "/api/welcome/test", "/api/music/control"
+  "/api/embed/send", "/api/welcome/test", "/api/music/control", "/api/serverpage"
 ]);
 const CONSOLE_SECTIONS = new Set([
   "panic", "antibetray", "imageblock", "warden", "containers",
