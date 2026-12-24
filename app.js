@@ -163,7 +163,6 @@
     containers: '<path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
     voicehubs: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
     serverlog: '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="1.4"/>',
-    premium: '<path d="M5 20h14M6 20 4 8l5.5 4L12 5l2.5 7L20 8l-2 12H6Z"/>',
     check: '<path d="m4.5 12.5 5 5 10-11"/>',
     plug: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v5"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
@@ -1368,7 +1367,7 @@
       ["access", "Access model",
         "<p><strong>Members</strong> verify in-server and use commands — no dashboard account.</p>" +
         "<p><strong>Server admins</strong> (Administrator or Manage Server) log in with Discord to configure their server.</p>" +
-        "<p><strong>The bot owner</strong> uses the token-protected console for every module, including panic mode, backups and premium.</p>"],
+        "<p><strong>The bot owner</strong> uses the token-protected console for every module, including panic mode and backups. Every feature is free for every server.</p>"],
       ["terms", "Terms of use",
         "<p>Petalnodes is provided as-is for community management. Do not use the bot to harass members, " +
         "spam other servers, or break Discord's Terms of Service. The owner may remove the bot from a server " +
@@ -1401,7 +1400,7 @@
   // renderer; the new console sections join the group they belong to.
   var MODULE_GROUPS = [
     ["Server", [["overview", "Overview"], ["profile", "Server Profile"], ["bot", "Bot"], ["features", "Features"],
-                ["settings", "Settings"], ["premium", "Premium", "New"]]],
+                ["settings", "Settings"]]],
     ["Protection", [["security", "Security"], ["panic", "Panic Mode", "New"],
                     ["antibetray", "Anti-Betray", "New"], ["automod", "Automod"],
                     ["imageblock", "Image Block", "New"], ["warden", "Warden", "New"]]],
@@ -2263,7 +2262,7 @@
   //   GET  /botapi/api/console/{section}  -> current settings/state JSON
   //   POST /botapi/api/console/{section}  -> save settings / run an action
   // Sections: panic, antibetray, imageblock, warden, containers,
-  // voicehubs, serverlog, backups, premium. Same console proxy
+  // voicehubs, serverlog, backups. Same console proxy
   // as every other console call (apiGet/apiPost). Until the backend answers,
   // each module shows an honest "Not connected yet" state — never a fake
   // success and never a dead button.
@@ -2587,48 +2586,6 @@
       });
     });
 
-  var renderPremium = consoleModule("premium", "premium", "Premium",
-    "Plan status and premium features for this server.",
-    function (content, data, save) {
-      var cfg = sectionConfig(data, "premium");
-      var plan = cfg.plan || cfg.tier || (cfg.active ? "Premium" : "Free");
-      var active = !!(cfg.active || cfg.premium || /premium|pro/i.test(String(plan)));
-      var features = pickArray(data, ["features", "perks"]);
-      var featureList = features.length ? features
-        : ["Panic Mode and Anti-Betray protection", "Image Block scanning", "Containers message builder",
-           "Voice Hubs", "Server Log history", "Priority support"];
-      content.innerHTML =
-        '<div class="premium-hero"><span class="plan-state">' + icon("premium") + " " +
-        esc(active ? plan + " active" : "Free plan") + "</span>" +
-        "<h3>" + (active ? "Premium is on for this server" : "Unlock the full console") + "</h3>" +
-        "<p>" + (cfg.expires_at ? "Current plan renews / expires " + esc(fmtDate(cfg.expires_at)) + ". " : "") +
-        (active ? "Every premium module in the sidebar is available."
-                : "Premium unlocks the protection and builder modules marked New in the sidebar.") + "</p></div>" +
-        '<div class="pn-grid"><div class="card"><h3>Included</h3><ul style="padding-left:20px;color:var(--secondary);line-height:1.9;margin:0">' +
-        featureList.map(function (f) {
-          return "<li>" + esc(isObj(f) ? (f.name || f.title || cellText(f)) : f) + "</li>";
-        }).join("") + "</ul></div>" +
-        '<div class="card"><h3>Redeem a code</h3>' +
-        '<p class="pn-muted">Have a premium code from the bot owner? Redeem it here — it applies to this server.</p>' +
-        '<div class="pn-field"><label for="premiumCode">Premium code</label>' +
-        '<input class="pn-input" id="premiumCode" placeholder="XXXX-XXXX-XXXX" autocomplete="off"></div>' +
-        '<button type="button" class="btn btn-primary" id="premiumRedeem">Redeem code</button>' +
-        (cfg.checkout_url && /^https:\/\//.test(cfg.checkout_url)
-          ? '<p style="margin-top:12px"><a class="btn btn-ghost" target="_blank" rel="noopener" href="' +
-            esc(cfg.checkout_url) + '">Get Premium</a></p>'
-          : '<p class="pn-muted" style="margin-top:12px">Premium is granted by the bot owner — ask in the support Discord.</p>') +
-        "</div></div>";
-      $("premiumRedeem").addEventListener("click", function () {
-        var code = $("premiumCode").value.trim();
-        if (!code) { toast("Enter a premium code first.", true); return; }
-        var btn = $("premiumRedeem");
-        btn.disabled = true; btn.textContent = "Redeeming...";
-        save({ action: "redeem", code: code }, "Premium code redeemed.")
-          .then(function () { if (stillOn("premium")) navigate("premium"); })
-          .catch(function () { btn.disabled = false; btn.textContent = "Redeem code"; });
-      });
-    });
-
   // Containers: Discord Components V2 style message builder. The builder
   // and preview are client-side; save/send go through the console section.
   // If the backend is not up yet the builder still previews and copies,
@@ -2839,8 +2796,7 @@
     warden: renderWarden,
     containers: renderContainers,
     voicehubs: renderVoicehubs,
-    serverlog: renderServerlog,
-    premium: renderPremium
+    serverlog: renderServerlog
   };
 
   // --------------------------------------------------------- command palette

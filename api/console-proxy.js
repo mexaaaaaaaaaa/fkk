@@ -19,7 +19,7 @@ const POST_PATHS = new Set([
 ]);
 const CONSOLE_SECTIONS = new Set([
   "panic", "antibetray", "imageblock", "warden", "containers",
-  "voicehubs", "serverlog", "backups", "premium"
+  "voicehubs", "serverlog", "backups"
 ]);
 
 function allowedPath(method, path) {
