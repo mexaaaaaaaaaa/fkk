@@ -1,14 +1,13 @@
 // Petalnodes Bot Dashboard
 // Public landing page about the bot (live stats when available, static features/
-// commands) plus a token-protected admin app with one module per sidebar item.
+// commands) plus a Discord-login console: log in, choose your server,
+// and every module opens for that server. No token is ever asked in UI.
 // Every number shown in the admin app comes from the bot API; nothing is
 // invented, and every button is wired to a real action.
 (function () {
   "use strict";
 
   var DEFAULT_API_URL = "/botapi";
-  var LS_URL = "petalApiUrl";
-  var LS_TOKEN = "petalApiToken";
 
   // ---------------------------------------------------------------- helpers
   function $(id) { return document.getElementById(id); }
@@ -135,6 +134,7 @@
       '><span class="slider"></span></label>';
   }
   var ICON_PATHS = {
+    profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
     overview: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
     bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="14" r="1.2"/><circle cx="15" cy="14" r="1.2"/>',
     commands: '<path d="M5 6l5 5-5 5M12 17h7"/>',
@@ -251,42 +251,40 @@
   // written here directly; update it if the bot application ever changes.
   var BOT_INVITE_URL = "https://discord.com/oauth2/authorize?client_id=1566821386130030642&permissions=8&scope=bot%20applications.commands";
 
-  function apiBase() {
-    var input = $("apiUrl");
-    var v = (input && input.value.trim()) || localStorage.getItem(LS_URL) || DEFAULT_API_URL;
-    return v.replace(/\/+$/, "");
-  }
-  function apiToken() {
-    var input = $("dashToken");
-    return (input && input.value.trim()) || localStorage.getItem(LS_TOKEN) || "";
+  function apiBase() { return DEFAULT_API_URL; }
+  function selectedGuildId() {
+    return state.currentGuild ? String(state.currentGuild.id) : "";
   }
   function apiError(status, data) {
-    if (status === 401 || status === 403) return "Invalid dashboard token. Please check the token and try again.";
+    if (status === 401) return "Please log in with Discord first.";
+    if (status === 403) return (data && data.error) || "You do not have permission in this server.";
     if (data && data.error) return String(data.error);
     if (data && data.message) return String(data.message);
     return "Request failed (HTTP " + status + ").";
   }
+  function consoleProxyUrl(path) {
+    return "/api/console-proxy?path=" + encodeURIComponent(path) +
+      "&guild_id=" + encodeURIComponent(selectedGuildId());
+  }
   function apiGet(path) {
-    return fetch(apiBase() + path, {
-      headers: { "X-Dashboard-Token": apiToken() }
-    }).then(function (res) {
+    return fetch(consoleProxyUrl(path)).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) throw new Error(apiError(res.status, data));
         return data;
       });
-    }, function () { throw new Error("Could not reach the bot API. Check the API URL and that the bot is running."); });
+    }, function () { throw new Error("Could not reach the dashboard server. Please try again."); });
   }
   function apiPost(path, body) {
-    return fetch(apiBase() + path, {
+    return fetch(consoleProxyUrl(path), {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Dashboard-Token": apiToken() },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body || {})
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) throw new Error(apiError(res.status, data));
         return data;
       });
-    }, function () { throw new Error("Could not reach the bot API. Check the API URL and that the bot is running."); });
+    }, function () { throw new Error("Could not reach the dashboard server. Please try again."); });
   }
   function postToast(path, body, successMsg) {
     return apiPost(path, body).then(function (data) {
@@ -618,10 +616,9 @@
   function routeFromHash() {
     closeAllSheets();
     if (isControlRoute()) {
-      if (state.connected) { showView("app"); return; }
-      showView("login");
-      var saved = localStorage.getItem(LS_TOKEN);
-      if (saved && !state.autoTried) { state.autoTried = true; connect(); }
+      if (state.connected && state.currentGuild) { showView("app"); return; }
+      showView("dash");
+      renderServersView();
       return;
     }
     var parsed = parseHash();
@@ -649,79 +646,32 @@
     }
     updateNavActive(parsed.route);
   }
-  function loginError(message) {
-    var el = $("loginError");
-    if (!el) { if (message) toast(message, true); return; }
-    el.textContent = message || "";
-    show(el, !!message);
-  }
-
-  function apiBaseOk(v) {
-    if (/^\/(?!\/)/.test(v)) return true;               // same-origin path, e.g. /botapi
-    if (/^https:\/\//.test(v)) return true;
-    return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(v);
-  }
-  function connect() {
-    var baseInput = $("apiUrl"), tokenInput = $("dashToken");
-    if (!apiBase()) { loginError("Please enter the bot API URL."); return; }
-    if (!apiBaseOk(apiBase())) {
-      loginError("Use /botapi, an https:// API address, or http://localhost. The dashboard token is not sent to plain-http addresses.");
-      return;
-    }
-    if (!apiToken()) { loginError("Please enter your dashboard token."); return; }
-    loginError("");
-    var btn = $("connectBtn");
-    if (btn) { btn.disabled = true; btn.textContent = "Connecting..."; }
-    apiGet("/api/config").then(function (cfg) {
-      state.config = cfg;
-      state.connected = true;
-      localStorage.setItem(LS_URL, apiBase());
-      localStorage.setItem(LS_TOKEN, apiToken());
-      var sn = $("serverName");
-      if (sn) sn.textContent = cfg.guild || "Petalnodes";
-      var swn = $("serverSwitcherName");
-      if (swn) swn.textContent = cfg.guild || "Petalnodes";
-      var swi = $("serverSwitcherIcon");
-      if (swi) {
-        if (cfg.guild_icon && /^https:\/\//.test(cfg.guild_icon)) {
-          swi.innerHTML = '<img src="' + esc(cfg.guild_icon) + '" alt="">';
-        } else {
-          swi.textContent = (cfg.guild || "P").trim().charAt(0).toUpperCase() || "P";
-        }
-      }
-      if (!isControlRoute()) history.replaceState(null, "", "#control");
-      showView("app");
-      buildNav();
-      navigate("overview");
-      if (cfg.write_enabled === false) {
-        toast("Connected, but saving is disabled: DASHBOARD_TOKEN is not set in the bot .env file.", true);
-      } else {
-        toast("Connected to " + (cfg.guild || "the bot") + ".");
-      }
-    }).catch(function (err) {
-      state.connected = false;
-      loginError(err.message);
-    }).then(function () {
-      if (btn) { btn.disabled = false; btn.textContent = "Connect"; }
-    });
-    void baseInput; void tokenInput;
-  }
-
-  function logout() {
-    localStorage.removeItem(LS_TOKEN);
-    state.connected = false;
+  function openConsole(guild) {
+    state.currentGuild = guild;
     state.config = null;
     state.overview = null;
-    var t = $("dashToken");
-    if (t) t.value = "";
-    loginError("");
-    state.autoTried = false;
-    clearHash();
-    showView("public");
-    loadPublicStats();
-    toast("Logged out.");
+    var sn = $("serverName");
+    if (sn) sn.textContent = guild.name || "";
+    var swn = $("serverSwitcherName");
+    if (swn) swn.textContent = guild.name || "Petalnodes";
+    var swi = $("serverSwitcherIcon");
+    if (swi) {
+      if (guild.icon) {
+        swi.innerHTML = '<img src="https://cdn.discordapp.com/icons/' + esc(guild.id) +
+          "/" + esc(guild.icon) + '.png?size=128" alt="">';
+      } else {
+        swi.textContent = (guild.name || "P").trim().charAt(0).toUpperCase() || "P";
+      }
+    }
+    state.connected = true;
+    history.replaceState(null, "", "#control");
+    showView("app");
+    buildNav();
+    navigate("overview");
+    toast("Dashboard opened for " + (guild.name || "your server") + ".");
   }
 
+  function logout() { discordLogout(); }
 
   // ------------------------------------------------- public bot dashboard
   // Discord OAuth login, server selector and per-server setup. All calls go
@@ -778,6 +728,8 @@
       state.user = null;
       state.guilds = null;
       state.currentGuild = null;
+      state.connected = false;
+      state.config = null;
       updateUserNav();
       clearHash();
       showView("public");
@@ -839,12 +791,20 @@
             '<p class="pn-muted">' + esc(members) + "</p>" +
             (g.bot_present
               ? '<p>' + badge("Bot added", true) + "</p>" +
-                '<button type="button" class="btn btn-primary btn-block" data-setup-guild="' + esc(g.id) + '">Set up bot</button>'
+                '<button type="button" class="btn btn-primary btn-block" data-open-guild="' + esc(g.id) + '">Open dashboard</button>'
               : '<p>' + badge("Bot not added", false) + "</p>" +
                 '<a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="' + BOT_INVITE_URL +
                 "&guild_id=" + esc(g.id) + '&disable_guild_select=true">Add bot to this server</a>') +
             "</article>";
         }).join("") + "</div>";
+      content.querySelectorAll("[data-open-guild]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var guild = state.guilds.filter(function (g) {
+            return String(g.id) === btn.getAttribute("data-open-guild");
+          })[0];
+          if (guild) openConsole(guild);
+        });
+      });
       content.querySelectorAll("[data-setup-guild]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           var guild = state.guilds.filter(function (g) {
@@ -897,8 +857,8 @@
     });
   }
 
-  function drawGuildSetupForm(guild, cfg) {
-    var content = $("dashContent");
+  function drawGuildSetupForm(guild, cfg, contentEl, inConsole) {
+    var content = contentEl || $("dashContent");
     var channelsAvailable = Array.isArray(cfg.channels_available) ? cfg.channels_available
       : (Array.isArray(cfg.channels_list) ? cfg.channels_list : []);
     var chosen = isObj(cfg.channels) ? cfg.channels : {};
@@ -920,9 +880,9 @@
     }
 
     content.innerHTML =
-      '<p><button type="button" class="btn btn-ghost btn-sm" id="setupBack">Back to servers</button></p>' +
+      (inConsole ? "" : '<p><button type="button" class="btn btn-ghost btn-sm" id="setupBack">Back to servers</button></p>') +
       '<div class="dash-head dash-head--row">' + guildIconHTML(guild, 56) +
-      "<div><h1>" + esc(guild.name) + '</h1><p class="pn-muted">Bot setup for this server</p></div></div>' +
+      "<div><h1>" + esc(guild.name) + '</h1><p class="pn-muted">Server profile and bot setup for this server</p></div></div>' +
 
       '<div class="card" style="margin-bottom:14px"><h3>Bot identity</h3>' +
       '<div class="pn-grid">' +
@@ -955,7 +915,7 @@
 
       '<p class="form-actions"><button type="button" class="btn btn-primary btn-lg" id="setupSave">Save settings</button></p>';
 
-    $("setupBack").addEventListener("click", function () { renderServersView(); });
+    if ($("setupBack")) $("setupBack").addEventListener("click", function () { renderServersView(); });
 
     $("setupAutoDetect").addEventListener("click", function () {
       var btn = $("setupAutoDetect");
@@ -966,7 +926,7 @@
         body: { guild_id: guild.id, action: "auto_detect" }
       }).then(function (data) {
         toast((data && data.message) || "Channels auto-detected.");
-        renderGuildSetup(guild);
+        if (inConsole) renderServerProfile(content); else renderGuildSetup(guild);
       }).catch(function (err) {
         toast(err.message, true);
         btn.disabled = false;
@@ -1440,7 +1400,7 @@
   // Grouped console navigation. Every existing module keeps its id and
   // renderer; the new console sections join the group they belong to.
   var MODULE_GROUPS = [
-    ["Server", [["overview", "Overview"], ["bot", "Bot"], ["features", "Features"],
+    ["Server", [["overview", "Overview"], ["profile", "Server Profile"], ["bot", "Bot"], ["features", "Features"],
                 ["settings", "Settings"], ["premium", "Premium", "New"]]],
     ["Protection", [["security", "Security"], ["panic", "Panic Mode", "New"],
                     ["antibetray", "Anti-Betray", "New"], ["automod", "Automod"],
@@ -1757,8 +1717,7 @@
   }
 
   function renderTickets(content) {
-    // Transcripts load through the same /botapi proxy with the admin
-    // token header (apiGet). A transcripts failure must not hide the
+    // Transcripts load through the console proxy (apiGet). A failure must not hide the
     // tickets list, so it is captured and shown in its own section.
     var transcriptsReq = apiGet("/api/transcripts").then(
       function (d) { return { ok: true, data: d }; },
@@ -2086,29 +2045,31 @@
       '<p style="margin-top:12px"><button type="button" class="btn btn-primary" id="backupSetup">Run setup all</button></p></div>' +
       "</div>" +
 
-      '<h3 class="pn-section-title">Member Backup</h3>' +
+      (state.user && state.user.is_owner ? '<h3 class="pn-section-title">Member Backup</h3>' : "") +
       '<div class="card">' +
       '<p class="pn-muted">Members who verified through the dashboard are stored by the bot. ' +
       "If a server is ever lost, restore adds those verified members to a target server " +
-      "the bot is already in. This section is owner-only and uses your dashboard token.</p>" +
+      "the bot is already in. This section is visible to the bot owner only.</p>" +
       '<div class="stat-grid" style="margin:14px 0" id="memberBackupStats">' +
       statCard("Stored verified members", "Loading...") + "</div>" +
       '<div class="pn-field"><label for="memberRestoreGuild">Target server</label>' +
       '<select class="pn-input" id="memberRestoreGuild"><option value="">Loading servers...</option></select></div>' +
       '<p><button type="button" class="btn btn-primary" id="memberRestoreBtn">Restore members</button></p>' +
       '<div id="memberRestoreResult" style="margin-top:12px"></div></div>';
+    if (!(state.user && state.user.is_owner)) {
+      var mb = $("memberRestoreBtn");
+      if (mb && mb.closest(".card")) mb.closest(".card").style.display = "none";
+    }
     $("backupSetup").addEventListener("click", function () {
       if (!window.confirm("Run setup all? Every panel will be refreshed.")) return;
       postToast("/api/setup", {}, "Setup complete. Panels refreshed.").catch(function () {});
     });
 
-    // Owner-only member backup, via the serverless /api/members endpoint.
-    // The token header is the same dashboard token used for this admin login.
+    // Owner-only member backup via /api/members; the server checks the
+    // Discord session is the bot owner. No token in the browser.
     function membersFetch(path, options) {
       var opts = options || {};
-      opts.headers = Object.assign(
-        { "Content-Type": "application/json", "X-Dashboard-Token": apiToken() },
-        opts.headers || {});
+      opts.headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
       if (opts.body && typeof opts.body !== "string") opts.body = JSON.stringify(opts.body);
       return fetch(path, opts).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (data) {
@@ -2302,8 +2263,8 @@
   //   GET  /botapi/api/console/{section}  -> current settings/state JSON
   //   POST /botapi/api/console/{section}  -> save settings / run an action
   // Sections: panic, antibetray, imageblock, warden, containers,
-  // voicehubs, serverlog, backups, premium. Same X-Dashboard-Token header
-  // as every other admin call (apiGet/apiPost). Until the backend answers,
+  // voicehubs, serverlog, backups, premium. Same console proxy
+  // as every other console call (apiGet/apiPost). Until the backend answers,
   // each module shows an honest "Not connected yet" state — never a fake
   // success and never a dead button.
   function consolePath(section) { return "/api/console/" + section; }
@@ -2839,7 +2800,18 @@
     drawBlocks(); drawPreview();
   }
 
+  function renderServerProfile(content) {
+    var guild = state.currentGuild;
+    if (!guild) { content.innerHTML = emptyHTML("Choose a server first."); return Promise.resolve(); }
+    return dashFetch("/api/guild-config?guild_id=" + encodeURIComponent(guild.id)).then(function (cfg) {
+      if (!stillOn("profile")) return;
+      state.guildConfig = cfg || {};
+      drawGuildSetupForm(guild, state.guildConfig, content, true);
+    });
+  }
+
   var RENDERERS = {
+    profile: renderServerProfile,
     overview: renderOverview,
     bot: renderBot,
     commands: renderCommands,
@@ -2930,14 +2902,7 @@
   function init() {
     injectStyles();
 
-    var savedUrl = localStorage.getItem(LS_URL);
-    var apiUrl = $("apiUrl");
-    if (apiUrl && savedUrl) apiUrl.value = savedUrl;
-    if (apiUrl && !apiUrl.value) apiUrl.value = DEFAULT_API_URL;
-    var savedToken = localStorage.getItem(LS_TOKEN);
-    var dashToken = $("dashToken");
-    if (dashToken && savedToken) dashToken.value = savedToken;
-
+    try { localStorage.removeItem("petalDashToken"); localStorage.removeItem("petalApiUrl"); } catch (e) {}
     renderPublicStatic();
     loadPublicStats();
     startClock();
@@ -2956,18 +2921,8 @@
     window.addEventListener("hashchange", routeFromHash);
     closePalette();
 
-    var loginBack = $("loginBack");
-    if (loginBack) loginBack.addEventListener("click", function () { clearHash(); showView("public"); });
-    var connectBtn = $("connectBtn");
-    if (connectBtn) connectBtn.addEventListener("click", connect);
-    if (dashToken) dashToken.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") connect();
-    });
-    if (apiUrl) apiUrl.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") connect();
-    });
     var logoutBtn = $("logoutBtn");
-    if (logoutBtn) logoutBtn.addEventListener("click", logout);
+    if (logoutBtn) logoutBtn.addEventListener("click", discordLogout);
 
     var menuBtn = $("menuBtn");
     if (menuBtn) menuBtn.addEventListener("click", function () {

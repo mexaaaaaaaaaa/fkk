@@ -1,8 +1,6 @@
 // Owner-only Member Backup endpoints.
-// Every request must carry header X-Dashboard-Token matching the
-// DASHBOARD_TOKEN environment variable (the same token the owner types
-// into the hidden #control admin login). Nothing here is reachable with
-// a normal Discord login session.
+// Discord session required; only the bot owner (BOT_OWNER_ID env, or the
+// home guild owner reported by the bot API) may use these.
 //
 // GET  /api/members?action=count   -> bot GET  /api/members/count
 // GET  /api/members?action=guilds  -> bot GET  /api/guilds (restore targets)
@@ -10,21 +8,14 @@
 //                                  -> bot POST /api/members/restore
 "use strict";
 
-const crypto = require("crypto");
 const lib = require("./_lib");
-
-function tokenOk(req) {
-  const expected = process.env.DASHBOARD_TOKEN || "";
-  const given = req.headers["x-dashboard-token"] || "";
-  if (!expected || !given) return false;
-  const a = Buffer.from(String(given));
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
+const { isBotOwner } = require("./console-proxy");
 
 module.exports = async (req, res) => {
-  if (!tokenOk(req)) {
-    return lib.sendJson(res, 401, { error: "Owner dashboard token required." });
+  const session = lib.getSession(req);
+  if (!session) return lib.sendJson(res, 401, { error: "Please log in with Discord first." });
+  if (!(await isBotOwner(session))) {
+    return lib.sendJson(res, 403, { error: "Member backup is available to the bot owner only." });
   }
   const { origin } = lib.requestOrigin(req);
   const url = new URL(req.url, origin);

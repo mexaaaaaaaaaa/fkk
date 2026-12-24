@@ -3,6 +3,7 @@
 "use strict";
 
 const lib = require("../_lib");
+const { isBotOwner } = require("../console-proxy");
 
 module.exports = async (req, res) => {
   if (req.method !== "GET") {
@@ -11,7 +12,9 @@ module.exports = async (req, res) => {
   }
   const session = lib.getSession(req);
   if (!session) return lib.sendJson(res, 401, { error: "Not logged in." });
+  const isOwner = await isBotOwner(session).catch(() => false);
   lib.sendJson(res, 200, {
+    is_owner: isOwner,
     id: session.uid,
     username: session.username,
     avatar: session.avatar,

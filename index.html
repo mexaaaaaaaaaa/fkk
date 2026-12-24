@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;0,900;1,600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261224c">
+<link rel="stylesheet" href="style.css?v=20261224d">
 </head>
 <body>
 
@@ -400,7 +400,7 @@
       <a class="sheet-link" href="#features">Features</a>
       <a class="sheet-link" href="#commands-page">Commands</a>
       <a class="sheet-link" href="#servers">My Servers</a>
-      <a class="sheet-link" href="#control">Owner Console</a>
+      <a class="sheet-link" href="#control">Dashboard</a>
       <p class="sheet-group">Tools</p>
       <a class="sheet-link" href="#tools">Discord Tools</a>
       <a class="sheet-link" href="#status">Bot Status</a>
@@ -455,35 +455,14 @@
   </main>
 </div>
 
-<!-- ============================== ADMIN LOGIN ============================== -->
+<!-- ============================== DISCORD LOGIN ============================== -->
 <div id="loginView" class="login-view" hidden>
   <div class="login-card card">
-    <button id="loginBack" class="btn btn-ghost btn-sm login-back" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-      Back
-    </button>
-    <span class="brand-mark brand-mark--lg" aria-hidden="true">
-      <svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#F4A6C1"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#F4A6C1" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#F4A6C1" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#F4A6C1" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#FFF8FA"/></svg>
-    </span>
-    <h2>Admin sign in</h2>
-    <p class="login-sub">Connect to the bot API to open the control center. Your token is sent only to the bot API address below.</p>
-
-    <div class="field">
-      <label for="apiUrl">Bot API address</label>
-      <input id="apiUrl" class="input" type="text" value="/botapi" autocomplete="off" spellcheck="false" placeholder="/botapi">
-    </div>
-    <div class="field">
-      <label for="dashToken">Dashboard token</label>
-      <input id="dashToken" class="input" type="password" autocomplete="current-password" placeholder="Enter your dashboard token">
-    </div>
-
-    <p id="loginError" class="login-error" role="alert" hidden></p>
-
-    <button id="connectBtn" class="btn btn-primary btn-block btn-lg" type="button">
-      Connect
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </button>
-    <p class="login-note">Only the server owner should sign in here. Visitors can browse features and commands without an account.</p>
+    <a class="btn btn-ghost btn-sm login-back" href="#top">Back</a>
+    <h2>Login with Discord</h2>
+    <p class="login-sub">Log in with Discord, choose your server, and every bot control opens for that server. No token or API address needed.</p>
+    <p><a class="btn btn-primary btn-block btn-lg" href="/api/auth/login">Login with Discord</a></p>
+    <p class="login-note">You need Administrator or Manage Server permission in the server you choose.</p>
   </div>
 </div>
 
@@ -499,7 +478,7 @@
     </a>
     <button id="serverSwitcher" class="server-switcher" type="button" aria-label="Switch server">
       <span class="server-switcher-icon" id="serverSwitcherIcon" aria-hidden="true">P</span>
-      <span class="server-switcher-text"><strong id="serverSwitcherName">Petalnodes</strong><small>Owner console</small></span>
+      <span class="server-switcher-text"><strong id="serverSwitcherName">Petalnodes</strong><small>Server console</small></span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4M8 15l4 4 4-4"/></svg>
     </button>
     <p class="sidebar-label">Control center</p>
@@ -581,6 +560,6 @@
   </div>
 </div>
 
-<script src="app.js?v=20261224c" defer></script>
+<script src="app.js?v=20261224d" defer></script>
 </body>
 </html>
