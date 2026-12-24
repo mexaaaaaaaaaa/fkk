@@ -21,7 +21,7 @@
   function fmtNum(v) {
     if (v === null || v === undefined || v === "") return "—";
     var n = Number(v);
-    return isNaN(n) ? String(v) : n.toLocaleString("en-IN");
+    return isNaN(n) ? "—" : n.toLocaleString("en-IN");
   }
   function fmtUptime(sec) {
     var s = Number(sec);
@@ -93,7 +93,16 @@
 
   function toast(message, isError) {
     var wrap = $("toastWrap");
-    if (!wrap) return;
+    if (!wrap || wrap.offsetParent === null && $("appView") && $("appView").hidden) {
+      wrap = $("toastWrapGlobal");
+      if (!wrap) {
+        wrap = document.createElement("div");
+        wrap.id = "toastWrapGlobal";
+        wrap.className = "toast-wrap";
+        wrap.setAttribute("aria-live", "polite");
+        document.body.appendChild(wrap);
+      }
+    }
     var t = document.createElement("div");
     t.className = "pn-toast" + (isError ? " error" : "");
     t.setAttribute("role", isError ? "alert" : "status");
@@ -169,8 +178,16 @@
     config: null,
     overview: null,
     currentModule: "overview",
-    paletteIndex: 0
+    paletteIndex: 0,
+    user: null,          // Discord user from /api/auth/me (public dashboard)
+    guilds: null,        // manageable servers from /api/guilds
+    currentGuild: null,  // server open in the setup form
+    guildConfig: null
   };
+
+  // Bot invite link. Static page, so the bot application client id is
+  // written here directly; update it if the bot application ever changes.
+  var BOT_INVITE_URL = "https://discord.com/oauth2/authorize?client_id=1566821386130030642&permissions=8&scope=bot%20applications.commands";
 
   function apiBase() {
     var input = $("apiUrl");
@@ -309,13 +326,23 @@
   // ------------------------------------------------------------ view routing
   function showView(name) {
     show($("publicView"), name === "public");
+    show($("dashView"), name === "dash");
     show($("loginView"), name === "login");
     show($("appView"), name === "app");
     window.scrollTo(0, 0);
   }
-  function isControlRoute() { return window.location.hash === "#control"; }
+  function isControlRoute() { return /^#control([/?]|$)/.test(window.location.hash); }
   function clearHash() {
     if (window.location.hash) history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  // Parses "#servers", "#verify?guild=123", "#verify/123", "#verify-done".
+  function parseHash() {
+    var hash = window.location.hash.replace(/^#/, "");
+    var q = hash.indexOf("?");
+    var path = q >= 0 ? hash.slice(0, q) : hash;
+    var params = new URLSearchParams(q >= 0 ? hash.slice(q + 1) : "");
+    var parts = path.split("/");
+    return { route: parts[0], arg: parts[1] || params.get("guild") || "", params: params };
   }
   function routeFromHash() {
     if (isControlRoute()) {
@@ -323,8 +350,26 @@
       showView("login");
       var saved = localStorage.getItem(LS_TOKEN);
       if (saved && !state.autoTried) { state.autoTried = true; connect(); }
+      return;
+    }
+    var parsed = parseHash();
+    if (parsed.route === "servers") {
+      showView("dash");
+      renderServersView(parsed.params.get("error"));
+    } else if (parsed.route === "verify") {
+      showView("dash");
+      renderVerifyView(parsed.arg);
+    } else if (parsed.route === "verify-done") {
+      showView("dash");
+      renderVerifyDoneView();
     } else {
       showView("public");
+      // In-page anchors (#features, #commands, #top, #systems): scroll to
+      // the section instead of snapping back to the top.
+      if (["features", "commands", "systems", "top"].indexOf(parsed.route) !== -1) {
+        var target = $(parsed.route);
+        if (target) target.scrollIntoView();
+      }
     }
   }
   function loginError(message) {
@@ -334,9 +379,18 @@
     show(el, !!message);
   }
 
+  function apiBaseOk(v) {
+    if (/^\/(?!\/)/.test(v)) return true;               // same-origin path, e.g. /botapi
+    if (/^https:\/\//.test(v)) return true;
+    return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(v);
+  }
   function connect() {
     var baseInput = $("apiUrl"), tokenInput = $("dashToken");
     if (!apiBase()) { loginError("Please enter the bot API URL."); return; }
+    if (!apiBaseOk(apiBase())) {
+      loginError("Use /botapi, an https:// API address, or http://localhost. The dashboard token is not sent to plain-http addresses.");
+      return;
+    }
     if (!apiToken()) { loginError("Please enter your dashboard token."); return; }
     loginError("");
     var btn = $("connectBtn");
@@ -379,6 +433,322 @@
     showView("public");
     loadPublicStats();
     toast("Logged out.");
+  }
+
+
+  // ------------------------------------------------- public bot dashboard
+  // Discord OAuth login, server selector and per-server setup. All calls go
+  // to the Vercel serverless functions under /api; the browser never sees a
+  // Discord token or the dashboard token.
+  function dashFetch(path, options) {
+    var opts = options || {};
+    opts.headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+    if (opts.body && typeof opts.body !== "string") opts.body = JSON.stringify(opts.body);
+    return fetch(path, opts).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) {
+          var err = new Error((data && data.error) || ("Request failed (HTTP " + res.status + ")."));
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    }, function () { throw new Error("Network error. Please check your connection and try again."); });
+  }
+
+  function updateUserNav() {
+    var user = state.user;
+    [["navUser", "navUserAvatar", "navUserName", "navLogin", "navServers"],
+     ["dashUser", "dashUserAvatar", "dashUserName", "dashLogin", null]].forEach(function (ids) {
+      var wrap = $(ids[0]);
+      if (wrap) show(wrap, !!user);
+      if (user) {
+        var img = $(ids[1]), name = $(ids[2]);
+        if (name) name.textContent = user.username || "";
+        if (img) {
+          if (user.avatar_url && /^https:\/\/cdn\.discordapp\.com\//.test(user.avatar_url)) {
+            img.src = user.avatar_url; img.style.display = "";
+          }
+          else img.style.display = "none";
+        }
+      }
+      var login = $(ids[3]);
+      if (login) show(login, !user);
+      if (ids[4]) show($(ids[4]), !!user);
+    });
+  }
+
+  function checkSession() {
+    return dashFetch("/api/auth/me").then(function (user) {
+      state.user = user;
+    }).catch(function () {
+      state.user = null;
+    }).then(updateUserNav);
+  }
+
+  function discordLogout() {
+    dashFetch("/api/auth/logout", { method: "POST" }).catch(function () {}).then(function () {
+      state.user = null;
+      state.guilds = null;
+      state.currentGuild = null;
+      updateUserNav();
+      clearHash();
+      showView("public");
+      toast("Logged out.");
+    });
+  }
+
+  function guildIconHTML(guild, size) {
+    if (guild.icon) {
+      return '<img class="server-icon" width="' + size + '" height="' + size + '" alt="" src="https://cdn.discordapp.com/icons/' +
+        esc(guild.id) + "/" + esc(guild.icon) + '.png?size=128">';
+    }
+    var initial = (guild.name || "?").trim().charAt(0).toUpperCase() || "?";
+    return '<span class="server-icon server-icon--fallback" style="width:' + size + "px;height:" + size +
+      'px" aria-hidden="true">' + esc(initial) + "</span>";
+  }
+
+  function renderServersView(errorCode) {
+    var content = $("dashContent");
+    if (!content) return;
+    if (errorCode === "login_failed") {
+      toast("Discord login did not complete. Please try again.", true);
+    }
+    content.innerHTML =
+      '<div class="dash-head"><h1>Your servers</h1>' +
+      '<p class="pn-muted">Choose a server you manage to set up the Petalnodes bot.</p></div>' +
+      skeletonHTML(4);
+    checkSession().then(function () {
+      if (!state.user) {
+        content.innerHTML =
+          '<div class="card dash-card-center"><h2>Login with Discord</h2>' +
+          '<p class="pn-muted">Log in to see the servers you manage and set up the bot. ' +
+          "We only read your profile and server list; Discord shows exactly what you approve.</p>" +
+          '<p style="margin-top:16px"><a class="btn btn-primary btn-lg" href="/api/auth/login">Login with Discord</a></p></div>';
+        return null;
+      }
+      return dashFetch("/api/guilds");
+    }).then(function (guilds) {
+      if (!guilds) return;
+      if (!Array.isArray(guilds)) throw new Error("Could not load your servers.");
+      state.guilds = guilds;
+      if (!guilds.length) {
+        content.innerHTML =
+          '<div class="dash-head"><h1>Your servers</h1></div>' +
+          emptyHTML("No servers found where you have Administrator or Manage Server permission.") +
+          '<p style="margin-top:16px"><a class="btn btn-primary" href="' + BOT_INVITE_URL +
+          '" target="_blank" rel="noopener">Add the bot to a server</a></p>';
+        return;
+      }
+      content.innerHTML =
+        '<div class="dash-head"><h1>Your servers</h1>' +
+        '<p class="pn-muted">Logged in as <strong>' + esc(state.user.username) + "</strong>. " +
+        "Servers with the bot already added can be set up right away.</p></div>" +
+        '<div class="server-grid">' + guilds.map(function (g) {
+          var members = g.member_count !== null && g.member_count !== undefined
+            ? fmtNum(g.member_count) + " members" : "Members unknown";
+          return '<article class="card server-card">' + guildIconHTML(g, 56) +
+            '<h3>' + esc(g.name) + "</h3>" +
+            '<p class="pn-muted">' + esc(members) + "</p>" +
+            (g.bot_present
+              ? '<p>' + badge("Bot added", true) + "</p>" +
+                '<button type="button" class="btn btn-primary btn-block" data-setup-guild="' + esc(g.id) + '">Set up bot</button>'
+              : '<p>' + badge("Bot not added", false) + "</p>" +
+                '<a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="' + BOT_INVITE_URL +
+                "&guild_id=" + esc(g.id) + '&disable_guild_select=true">Add bot to this server</a>') +
+            "</article>";
+        }).join("") + "</div>";
+      content.querySelectorAll("[data-setup-guild]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var guild = state.guilds.filter(function (g) {
+            return String(g.id) === btn.getAttribute("data-setup-guild");
+          })[0];
+          if (guild) renderGuildSetup(guild);
+        });
+      });
+    }).catch(function (err) {
+      content.innerHTML =
+        '<div class="dash-head"><h1>Your servers</h1></div>' +
+        emptyHTML(err.message || "Could not load your servers.");
+      toast(err.message, true);
+    });
+  }
+
+  var CHANNEL_SLOTS = [
+    ["welcome", "Welcome channel"], ["rules", "Rules channel"],
+    ["announcements", "Announcements channel"], ["chat", "Chat channel"],
+    ["commands", "Commands channel"], ["tickets", "Tickets channel"],
+    ["logs", "Logs channel"]
+  ];
+  var DEFAULT_FEATURES = [
+    ["welcome", "Welcome messages"], ["automod", "Automod"],
+    ["antinuke", "Anti-nuke security"], ["leveling", "Leveling and XP"],
+    ["economy", "Economy"], ["tickets", "Tickets"],
+    ["giveaways", "Giveaways"], ["music", "Music"]
+  ];
+
+  function renderGuildSetup(guild) {
+    state.currentGuild = guild;
+    var content = $("dashContent");
+    content.innerHTML =
+      '<p><button type="button" class="btn btn-ghost btn-sm" id="setupBack">Back to servers</button></p>' +
+      '<div class="dash-head dash-head--row">' + guildIconHTML(guild, 56) +
+      "<div><h1>" + esc(guild.name) + '</h1><p class="pn-muted">Bot setup for this server</p></div></div>' +
+      skeletonHTML(4);
+    $("setupBack").addEventListener("click", function () { renderServersView(); });
+
+    dashFetch("/api/guild-config?guild_id=" + encodeURIComponent(guild.id)).then(function (cfg) {
+      state.guildConfig = cfg || {};
+      drawGuildSetupForm(guild, state.guildConfig);
+    }).catch(function (err) {
+      content.innerHTML =
+        '<p><button type="button" class="btn btn-ghost btn-sm" id="setupBack">Back to servers</button></p>' +
+        '<div class="dash-head"><h1>' + esc(guild.name) + "</h1></div>" +
+        emptyHTML(err.message || "Could not load this server's settings.");
+      $("setupBack").addEventListener("click", function () { renderServersView(); });
+      toast(err.message, true);
+    });
+  }
+
+  function drawGuildSetupForm(guild, cfg) {
+    var content = $("dashContent");
+    var channelsAvailable = Array.isArray(cfg.channels_available) ? cfg.channels_available
+      : (Array.isArray(cfg.channels_list) ? cfg.channels_list : []);
+    var chosen = isObj(cfg.channels) ? cfg.channels : {};
+    var features = isObj(cfg.features) ? cfg.features : {};
+    var featureKeys = Object.keys(features).length
+      ? Object.keys(features).map(function (k) {
+          var known = DEFAULT_FEATURES.filter(function (f) { return f[0] === k; })[0];
+          return [k, known ? known[1] : k.replace(/_/g, " ")];
+        })
+      : DEFAULT_FEATURES;
+
+    function channelSelect(slot) {
+      var selected = chosen[slot] || cfg[slot + "_channel_id"] || cfg[slot + "_channel"] || "";
+      var opts = '<option value="">Not set</option>' + channelsAvailable.map(function (c) {
+        return '<option value="' + esc(c.id) + '"' +
+          (String(c.id) === String(selected) ? " selected" : "") + ">#" + esc(c.name) + "</option>";
+      }).join("");
+      return '<select class="pn-input" id="setupChannel-' + slot + '">' + opts + "</select>";
+    }
+
+    content.innerHTML =
+      '<p><button type="button" class="btn btn-ghost btn-sm" id="setupBack">Back to servers</button></p>' +
+      '<div class="dash-head dash-head--row">' + guildIconHTML(guild, 56) +
+      "<div><h1>" + esc(guild.name) + '</h1><p class="pn-muted">Bot setup for this server</p></div></div>' +
+
+      '<div class="card" style="margin-bottom:14px"><h3>Bot identity</h3>' +
+      '<div class="pn-grid">' +
+      '<div class="pn-field"><label for="setupNickname">Bot nickname</label>' +
+      '<input class="pn-input" id="setupNickname" maxlength="32" placeholder="Petalnodes" value="' +
+      esc(cfg.nickname || cfg.bot_nickname || "") + '"></div>' +
+      '<div class="pn-field"><label for="setupAvatar">Bot avatar URL</label>' +
+      '<input class="pn-input" id="setupAvatar" type="url" placeholder="https://example.com/avatar.png" value="' +
+      esc(cfg.avatar_url || cfg.bot_avatar_url || "") + '"></div>' +
+      "</div>" +
+      '<div class="pn-field"><label for="setupWelcome">Welcome message</label>' +
+      '<textarea class="pn-input" id="setupWelcome" rows="4" placeholder="Welcome to the server!">' +
+      esc(cfg.welcome_message || cfg.welcome_text || "") + "</textarea>" +
+      '<p class="pn-muted">Sent when a new member joins. Leave empty to keep the current message.</p></div></div>' +
+
+      '<div class="card" style="margin-bottom:14px"><h3>Channels</h3>' +
+      '<p class="pn-muted">Pick which channel each system uses, or let the bot detect them by name.</p>' +
+      '<div class="pn-grid">' + CHANNEL_SLOTS.map(function (slot) {
+        return '<div class="pn-field"><label for="setupChannel-' + slot[0] + '">' + slot[1] + "</label>" +
+          channelSelect(slot[0]) + "</div>";
+      }).join("") + "</div>" +
+      '<p style="margin-top:8px"><button type="button" class="btn btn-ghost" id="setupAutoDetect">Auto-detect channels</button></p></div>' +
+
+      '<div class="card" style="margin-bottom:14px"><h3>Features</h3>' +
+      featureKeys.map(function (f) {
+        var on = features[f[0]] !== false;
+        return '<div class="pn-toggle-row"><span>' + esc(f[1]) + "</span>" +
+          switchHTML('data-setup-feature="' + esc(f[0]) + '"', on, f[1]) + "</div>";
+      }).join("") + "</div>" +
+
+      '<p class="form-actions"><button type="button" class="btn btn-primary btn-lg" id="setupSave">Save settings</button></p>';
+
+    $("setupBack").addEventListener("click", function () { renderServersView(); });
+
+    $("setupAutoDetect").addEventListener("click", function () {
+      var btn = $("setupAutoDetect");
+      btn.disabled = true;
+      btn.textContent = "Detecting...";
+      dashFetch("/api/guild-setup", {
+        method: "POST",
+        body: { guild_id: guild.id, action: "auto_detect" }
+      }).then(function (data) {
+        toast((data && data.message) || "Channels auto-detected.");
+        renderGuildSetup(guild);
+      }).catch(function (err) {
+        toast(err.message, true);
+        btn.disabled = false;
+        btn.textContent = "Auto-detect channels";
+      });
+    });
+
+    $("setupSave").addEventListener("click", function () {
+      var btn = $("setupSave");
+      var channels = {};
+      CHANNEL_SLOTS.forEach(function (slot) {
+        channels[slot[0]] = $("setupChannel-" + slot[0]).value || null;
+      });
+      var featureState = {};
+      content.querySelectorAll("[data-setup-feature]").forEach(function (input) {
+        featureState[input.getAttribute("data-setup-feature")] = input.checked;
+      });
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+      dashFetch("/api/guild-config", {
+        method: "POST",
+        body: {
+          guild_id: guild.id,
+          nickname: $("setupNickname").value.trim(),
+          avatar_url: $("setupAvatar").value.trim(),
+          welcome_message: $("setupWelcome").value,
+          channels: channels,
+          features: featureState
+        }
+      }).then(function (data) {
+        toast((data && data.message) || "Settings saved for " + guild.name + ".");
+      }).catch(function (err) {
+        toast(err.message, true);
+      }).then(function () {
+        btn.disabled = false;
+        btn.textContent = "Save settings";
+      });
+    });
+  }
+
+  function renderVerifyView(guildId) {
+    var content = $("dashContent");
+    if (!content) return;
+    var valid = /^\d{5,25}$/.test(guildId || "");
+    content.innerHTML =
+      '<div class="card dash-card-center"><h1>Verify with Discord</h1>' +
+      '<p class="pn-muted">Connect your Discord account to verify yourself in this server. ' +
+      "Discord will ask you to approve access, and the approval screen shows exactly what is shared: " +
+      "your Discord profile, your server list, and permission for the bot to add you to servers " +
+      "(this is how verification and member restore work). Nothing is hidden, and you can remove " +
+      "this access any time in Discord under Settings, then Authorized Apps.</p>" +
+      (valid
+        ? '<p style="margin-top:18px"><a class="btn btn-primary btn-lg" href="/api/auth/login?guild=' +
+          esc(guildId) + '">Verify with Discord</a></p>'
+        : '<p class="login-error" role="alert">This verification link is missing its server. ' +
+          "Please use the verify button inside the Discord server again.</p>") +
+      "</div>";
+  }
+
+  function renderVerifyDoneView() {
+    var content = $("dashContent");
+    if (!content) return;
+    checkSession();
+    content.innerHTML =
+      '<div class="card dash-card-center"><h1>Verification complete</h1>' +
+      '<p class="pn-muted">Your Discord account is connected and verified. ' +
+      "You can close this tab and return to the server. " +
+      "If the server ever needs to restore its members, the bot can add you back automatically.</p>" +
+      '<p style="margin-top:18px"><a class="btn btn-primary btn-lg" href="#servers">Go to my servers</a></p></div>';
   }
 
   // ---------------------------------------------------------------- modules
@@ -519,7 +889,7 @@
         var rows = all.filter(function (c) {
           if (cat && c.category !== cat) return false;
           if (!q) return true;
-          return [c.name, c.description, c.category, (c.aliases || []).join(" ")]
+          return [c.name, c.description, c.category, (Array.isArray(c.aliases) ? c.aliases : []).join(" ")]
             .join(" ").toLowerCase().indexOf(q) !== -1;
         });
         $("cmdCount").textContent = rows.length + " of " + all.length + " commands" +
@@ -582,33 +952,119 @@
     });
   }
 
+  // ------------------------------------------------------- ticket transcripts
+  // Same token shape the /transcript/<token> page accepts.
+  var TRANSCRIPT_TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
+
+  function pickField(row, keys) {
+    if (!isObj(row)) return "";
+    for (var i = 0; i < keys.length; i++) {
+      var v = row[keys[i]];
+      if (v !== null && v !== undefined && v !== "") return v;
+    }
+    return "";
+  }
+
+  function transcriptToken(row) {
+    var token = pickField(row, ["token", "transcript_token"]);
+    if (typeof token === "string" && TRANSCRIPT_TOKEN_RE.test(token)) return token;
+    // Fallback: pull the token out of a ready-made transcript URL.
+    var url = pickField(row, ["url", "transcript_url", "link", "path"]);
+    if (typeof url === "string") {
+      var m = url.match(/\/transcript\/([A-Za-z0-9_-]{16,128})(?:[/?#]|$)/);
+      if (m) return m[1];
+    }
+    return "";
+  }
+
+  function transcriptsSection(result) {
+    var head = '<h3 class="pn-section-title">Ticket transcripts</h3>' +
+      '<p class="pn-muted" style="margin-bottom:12px">Closed-ticket transcripts hosted on this ' +
+      "dashboard. Anyone with a transcript link can view it without logging in, so share links " +
+      "only with people who should see that ticket.</p>";
+    if (!result.ok) {
+      return head + emptyHTML("Could not load transcripts. " + result.error, "tickets");
+    }
+    var rows = pickArray(result.data, ["transcripts", "items", "all"])
+      .filter(function (r) { return isObj(r); });
+    if (!rows.length) {
+      return head + emptyHTML("No transcripts yet. When a ticket is closed, its transcript will appear here.");
+    }
+    // Newest first when the dates are readable; otherwise keep bot order.
+    var dated = rows.map(function (r, i) {
+      var raw = pickField(r, ["created_at", "closed_at", "date", "timestamp", "created", "time"]);
+      var t = typeof raw === "number" ? (raw < 1e12 ? raw * 1000 : raw) : Date.parse(raw);
+      return { row: r, i: i, t: isNaN(t) ? null : t };
+    });
+    if (dated.every(function (x) { return x.t !== null; })) {
+      dated.sort(function (a, b) { return (b.t - a.t) || (a.i - b.i); });
+      rows = dated.map(function (x) { return x.row; });
+    }
+    var total = rows.length;
+    var shown = rows.slice(0, 100);
+    var html = head + tableHTML(shown, [
+      { key: "_channel", label: "Channel", format: function (v, row) {
+          return esc(cellText(pickField(row,
+            ["channel_name", "channel", "ticket_channel", "name", "channel_id"]) || "—"));
+        } },
+      { key: "_guild", label: "Server", format: function (v, row) {
+          return esc(cellText(pickField(row,
+            ["guild_name", "guild", "server_name", "server", "guild_id"]) || "—"));
+        } },
+      { key: "_date", label: "Date", format: function (v, row) {
+          return esc(fmtDate(pickField(row,
+            ["created_at", "closed_at", "date", "timestamp", "created", "time"])));
+        } },
+      { key: "_view", label: "Transcript", format: function (v, row) {
+          var token = transcriptToken(row);
+          if (!token) return "—";
+          return '<a class="btn btn-ghost" href="/transcript/' + esc(encodeURIComponent(token)) +
+            '" target="_blank" rel="noopener noreferrer">View</a>';
+        } }
+    ]);
+    if (total > shown.length) {
+      html += '<p class="pn-muted" style="margin-top:10px">Showing the latest ' +
+        shown.length + " of " + fmtNum(total) + " transcripts.</p>";
+    }
+    return html;
+  }
+
   function renderTickets(content) {
-    return apiGet("/api/tickets").then(function (d) {
+    // Transcripts load through the same /botapi proxy with the admin
+    // token header (apiGet). A transcripts failure must not hide the
+    // tickets list, so it is captured and shown in its own section.
+    var transcriptsReq = apiGet("/api/transcripts").then(
+      function (d) { return { ok: true, data: d }; },
+      function (err) { return { ok: false, error: err.message || "Request failed." }; });
+    return Promise.all([apiGet("/api/tickets"), transcriptsReq]).then(function (both) {
       if (!stillOn("tickets")) return;
+      var d = both[0];
       var rows = pickArray(d, ["tickets", "open", "all"]);
       var cards = numericCards(d, []);
+      var ticketsHTML;
       if (!rows.length) {
-        content.innerHTML = cards + emptyHTML("No tickets found.", "tickets");
-        bindRetry(content);
-        return;
-      }
-      var cols = [];
-      var seen = {};
-      rows.forEach(function (r) {
-        if (isObj(r)) Object.keys(r).forEach(function (k) {
-          if (!seen[k] && k !== "channel_id" && cols.length < 6) {
-            seen[k] = 1; cols.push({ key: k, label: k.replace(/_/g, " ") });
-          }
+        ticketsHTML = emptyHTML("No tickets found.", "tickets");
+      } else {
+        var cols = [];
+        var seen = {};
+        rows.forEach(function (r) {
+          if (isObj(r)) Object.keys(r).forEach(function (k) {
+            if (!seen[k] && k !== "channel_id" && cols.length < 6) {
+              seen[k] = 1; cols.push({ key: k, label: k.replace(/_/g, " ") });
+            }
+          });
         });
-      });
-      cols.push({ key: "_actions", label: "Actions", format: function (v, row) {
-        var id = row.channel_id || row.id || row.channel;
-        if (!id) return "—";
-        return '<span class="pn-row"><button type="button" class="btn btn-ghost" data-ticket-action="claim" data-ticket-id="' +
-          esc(id) + '">Claim</button><button type="button" class="btn btn-danger" data-ticket-action="close" data-ticket-id="' +
-          esc(id) + '">Close</button></span>';
-      } });
-      content.innerHTML = cards + tableHTML(rows, cols);
+        cols.push({ key: "_actions", label: "Actions", format: function (v, row) {
+          var id = row.channel_id || row.id || row.channel;
+          if (!id) return "—";
+          return '<span class="pn-row"><button type="button" class="btn btn-ghost" data-ticket-action="claim" data-ticket-id="' +
+            esc(id) + '">Claim</button><button type="button" class="btn btn-danger" data-ticket-action="close" data-ticket-id="' +
+            esc(id) + '">Close</button></span>';
+        } });
+        ticketsHTML = tableHTML(rows, cols);
+      }
+      content.innerHTML = cards + ticketsHTML + transcriptsSection(both[1]);
+      bindRetry(content);
       content.querySelectorAll("[data-ticket-action]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           var action = btn.getAttribute("data-ticket-action");
@@ -692,8 +1148,8 @@
         fieldRows().forEach(function (f) {
           html += "\n<strong>" + esc(f.name) + "</strong>\n" + esc(f.value) + "\n";
         });
-        if ($("embedThumb").value) html += '<img src="' + esc($("embedThumb").value) + '" alt="" style="width:80px">';
-        if ($("embedImage").value) html += '<img src="' + esc($("embedImage").value) + '" alt="">';
+        if (/^https?:\/\//.test($("embedThumb").value)) html += '<img src="' + esc($("embedThumb").value) + '" alt="" style="width:80px">';
+        if (/^https?:\/\//.test($("embedImage").value)) html += '<img src="' + esc($("embedImage").value) + '" alt="">';
         if ($("embedFooter").value) html += '\n<span class="pn-muted">' + esc($("embedFooter").value) + "</span>";
         p.innerHTML = html || '<span class="pn-muted">Your embed preview will appear here.</span>';
       }
@@ -830,7 +1286,7 @@
         '<div class="card" style="margin-top:14px"><div class="pn-field">' +
         '<label for="amBadwords">Bad words (one per line)</label>' +
         '<textarea class="pn-input" id="amBadwords" rows="6" placeholder="One bad word per line">' +
-        esc((am.badwords || []).join("\n")) + "</textarea></div>" +
+        esc((Array.isArray(am.badwords) ? am.badwords : []).join("\n")) + "</textarea></div>" +
         '<button type="button" class="btn btn-primary" id="amSave">Save automod settings</button></div>';
       $("amSave").addEventListener("click", function () {
         var body = {
@@ -901,10 +1357,93 @@
       '<p class="pn-muted">Re-run setup to refresh every plan panel and plan message in place. ' +
       "Existing messages are edited, never deleted.</p>" +
       '<p style="margin-top:12px"><button type="button" class="btn btn-primary" id="backupSetup">Run setup all</button></p></div>' +
-      "</div>";
+      "</div>" +
+
+      '<h3 class="pn-section-title">Member Backup</h3>' +
+      '<div class="card">' +
+      '<p class="pn-muted">Members who verified through the dashboard are stored by the bot. ' +
+      "If a server is ever lost, restore adds those verified members to a target server " +
+      "the bot is already in. This section is owner-only and uses your dashboard token.</p>" +
+      '<div class="stat-grid" style="margin:14px 0" id="memberBackupStats">' +
+      statCard("Stored verified members", "Loading...") + "</div>" +
+      '<div class="pn-field"><label for="memberRestoreGuild">Target server</label>' +
+      '<select class="pn-input" id="memberRestoreGuild"><option value="">Loading servers...</option></select></div>' +
+      '<p><button type="button" class="btn btn-primary" id="memberRestoreBtn">Restore members</button></p>' +
+      '<div id="memberRestoreResult" style="margin-top:12px"></div></div>';
     $("backupSetup").addEventListener("click", function () {
       if (!window.confirm("Run setup all? Every panel will be refreshed.")) return;
       postToast("/api/setup", {}, "Setup complete. Panels refreshed.").catch(function () {});
+    });
+
+    // Owner-only member backup, via the serverless /api/members endpoint.
+    // The token header is the same dashboard token used for this admin login.
+    function membersFetch(path, options) {
+      var opts = options || {};
+      opts.headers = Object.assign(
+        { "Content-Type": "application/json", "X-Dashboard-Token": apiToken() },
+        opts.headers || {});
+      if (opts.body && typeof opts.body !== "string") opts.body = JSON.stringify(opts.body);
+      return fetch(path, opts).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (!res.ok) throw new Error((data && data.error) || ("Request failed (HTTP " + res.status + ")."));
+          return data;
+        });
+      });
+    }
+    membersFetch("/api/members?action=count").then(function (data) {
+      var el = $("memberBackupStats");
+      if (!el) return;
+      var count = data.count !== undefined ? data.count
+        : (data.stored !== undefined ? data.stored : data.total);
+      el.innerHTML = statCard("Stored verified members", fmtNum(count));
+    }).catch(function (err) {
+      var el = $("memberBackupStats");
+      if (el) el.innerHTML = statCard("Stored verified members", "Unavailable");
+      toast(err.message, true);
+    });
+    membersFetch("/api/members?action=guilds").then(function (data) {
+      var select = $("memberRestoreGuild");
+      if (!select) return;
+      var rows = pickArray(data, ["guilds"]);
+      select.innerHTML = rows.length
+        ? rows.map(function (g) {
+            return '<option value="' + esc(g.id) + '">' + esc(g.name || g.id) +
+              (g.member_count !== undefined ? " (" + esc(fmtNum(g.member_count)) + " members)" : "") + "</option>";
+          }).join("")
+        : '<option value="">No servers returned by the bot</option>';
+    }).catch(function (err) {
+      var select = $("memberRestoreGuild");
+      if (select) select.innerHTML = '<option value="">Could not load servers</option>';
+      toast(err.message, true);
+    });
+    $("memberRestoreBtn").addEventListener("click", function () {
+      var guildId = $("memberRestoreGuild").value;
+      if (!guildId) { toast("Choose a target server first.", true); return; }
+      if (!window.confirm("Restore stored verified members into the selected server?")) return;
+      var btn = $("memberRestoreBtn");
+      btn.disabled = true;
+      btn.textContent = "Restoring...";
+      membersFetch("/api/members", {
+        method: "POST",
+        body: { action: "restore", guild_id: guildId }
+      }).then(function (data) {
+        var result = $("memberRestoreResult");
+        var lines = [];
+        if (data.message) lines.push(esc(data.message));
+        ["restored", "added", "skipped", "failed", "total"].forEach(function (k) {
+          if (data[k] !== undefined) lines.push(k + ": " + esc(fmtNum(data[k])));
+        });
+        if (result) {
+          result.innerHTML = '<div class="pn-embed-preview">' +
+            (lines.length ? lines.join("<br>") : "Restore request completed.") + "</div>";
+        }
+        toast(data.message || "Member restore completed.");
+      }).catch(function (err) {
+        toast(err.message, true);
+      }).then(function () {
+        btn.disabled = false;
+        btn.textContent = "Restore members";
+      });
     });
     return Promise.resolve();
   }
@@ -1097,7 +1636,12 @@
 
     renderPublicStatic();
     loadPublicStats();
+    checkSession();
     routeFromHash();
+    var navLogout = $("navLogout");
+    if (navLogout) navLogout.addEventListener("click", discordLogout);
+    var dashLogout = $("dashLogout");
+    if (dashLogout) dashLogout.addEventListener("click", discordLogout);
     window.addEventListener("hashchange", routeFromHash);
     closePalette();
 

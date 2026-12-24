@@ -29,6 +29,13 @@
         <a href="#commands">Commands</a>
       </nav>
       <div class="nav-actions">
+        <a id="navServers" class="btn btn-ghost" href="#servers" hidden>My Servers</a>
+        <span id="navUser" class="nav-user" hidden>
+          <img id="navUserAvatar" class="nav-user-avatar" alt="" width="28" height="28">
+          <span id="navUserName" class="nav-user-name"></span>
+          <button id="navLogout" class="btn btn-ghost btn-sm" type="button">Log out</button>
+        </span>
+        <a id="navLogin" class="btn btn-primary" href="/api/auth/login">Login with Discord</a>
         <a class="btn btn-ghost nav-discord" href="https://discord.gg/GS3wuc4HGk" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5Z"/></svg>
           Discord
@@ -61,11 +68,15 @@
         <h1>One bot that runs<br>your whole <span class="accent-word">community<svg class="accent-squiggle" viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10C40 3 75 12 110 7s70-4 107 1" fill="none" stroke="#F4A6C1" stroke-width="5" stroke-linecap="round"/></svg></span></h1>
         <p class="hero-sub">Meet the Petalnodes bot — moderation, anti-nuke security, automod, tickets, leveling, economy and giveaways in one clean system. Over 200 commands with a simple <code>!</code> prefix, and a no-prefix mode for trusted users.</p>
         <div class="hero-cta">
-          <a class="btn btn-primary btn-lg" href="#features">
-            Explore features
+          <!-- Invite link uses the bot application client id. This is a static
+               page, so the id is written here directly; if the bot application
+               ever changes, update this link (and the one in app.js). -->
+          <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">
+            Add to Discord
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
-          <a class="btn btn-ghost btn-lg" href="https://discord.gg/GS3wuc4HGk" target="_blank" rel="noopener">Join our Discord</a>
+          <a class="btn btn-ghost btn-lg" href="/api/auth/login">Login with Discord</a>
+          <a class="btn btn-ghost btn-lg" href="#features">Explore features</a>
         </div>
 
         <div id="publicStats" class="stats-row" aria-label="Live community statistics">
@@ -270,6 +281,35 @@
   </footer>
 </div>
 
+<!-- ==================== PUBLIC DASHBOARD (servers / verify) ==================== -->
+<div id="dashView" class="dash-view" hidden>
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a class="brand" href="#top" aria-label="Petalnodes home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#F4A6C1"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#F4A6C1" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#F4A6C1" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#F4A6C1" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#FFF8FA"/></svg>
+        </span>
+        <span class="brand-name">Petalnodes</span>
+      </a>
+      <nav class="nav-links" aria-label="Dashboard">
+        <a href="#servers">My Servers</a>
+        <a href="#features">Features</a>
+      </nav>
+      <div class="nav-actions">
+        <span id="dashUser" class="nav-user" hidden>
+          <img id="dashUserAvatar" class="nav-user-avatar" alt="" width="28" height="28">
+          <span id="dashUserName" class="nav-user-name"></span>
+          <button id="dashLogout" class="btn btn-ghost btn-sm" type="button">Log out</button>
+        </span>
+        <a id="dashLogin" class="btn btn-primary" href="/api/auth/login" hidden>Login with Discord</a>
+      </div>
+    </div>
+  </header>
+  <main class="dash-main">
+    <div id="dashContent"><!-- JS renders servers, setup, verify views here --></div>
+  </main>
+</div>
+
 <!-- ============================== ADMIN LOGIN ============================== -->
 <div id="loginView" class="login-view" hidden>
   <div class="login-card card">
@@ -281,7 +321,7 @@
       <svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#F4A6C1"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#F4A6C1" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#F4A6C1" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#F4A6C1" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#FFF8FA"/></svg>
     </span>
     <h2>Admin sign in</h2>
-    <p class="login-sub">Connect to the bot API to open the control center. Your token never leaves this browser.</p>
+    <p class="login-sub">Connect to the bot API to open the control center. Your token is sent only to the bot API address below.</p>
 
     <div class="field">
       <label for="apiUrl">Bot API address</label>
