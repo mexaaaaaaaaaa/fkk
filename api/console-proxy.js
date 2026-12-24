@@ -1,5 +1,9 @@
 // Generic console proxy: Discord session + guild-admin check server-side,
 // then call bot API with DASHBOARD_TOKEN env. Browser never sees token.
+// Owner-only modules (anti-nuke settings, panic, Warden, extra owners) are
+// enforced by the bot API against _actor_id, which is set here from the
+// Discord session — the browser cannot forge it. A plain guild
+// Administrator gets a 403 from the bot for those writes.
 // GET/POST /api/console-proxy?path=/api/overview&guild_id=<id>
 "use strict";
 const lib = require("./_lib");
@@ -12,8 +16,9 @@ const GET_PATHS = new Set([
   "/api/music/state", "/api/serverpage"
 ]);
 const POST_PATHS = new Set([
-  "/api/config/welcome", "/api/config/antinuke", "/api/config/automod",
-  "/api/config/captcha", "/api/config/raidmode", "/api/plans",
+  "/api/config/welcome", "/api/config/antinuke", "/api/config/extraowners",
+  "/api/config/automod",
+  "/api/config/captcha", "/api/config/raidmode", "/api/config/autorole", "/api/plans",
   "/api/announce", "/api/setup", "/api/panel", "/api/commands/toggle",
   "/api/features", "/api/tickets/action", "/api/moderation/action",
   "/api/embed/send", "/api/welcome/test", "/api/music/control", "/api/serverpage"
@@ -65,7 +70,8 @@ module.exports = async (req, res) => {
   }
   try {
     if (req.method === "GET") {
-      const botRes = await lib.botFetch(path + "?guild_id=" + encodeURIComponent(guildId));
+      const botRes = await lib.botFetch(path + "?guild_id=" + encodeURIComponent(guildId) +
+        "&_actor_id=" + encodeURIComponent(String(session.uid)));
       return lib.proxyBotResponse(res, botRes);
     }
     const body = await lib.readJsonBody(req);

@@ -91,6 +91,10 @@ module.exports = async (req, res) => {
     if (req.method === "POST") {
       const payload = validateConfig(body);
       if (!payload) return lib.sendJson(res, 400, { error: "Invalid settings payload." });
+      // Actor from the Discord session (never the browser body): the bot
+      // enforces owner-only modules (e.g. the anti-nuke feature toggle)
+      // against this id.
+      payload._actor_id = String(session.uid);
       const botRes = await lib.botFetch("/api/guild/" + guildId + "/config", {
         method: "POST",
         body: payload

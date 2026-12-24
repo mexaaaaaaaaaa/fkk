@@ -90,7 +90,7 @@
       ".music-art{width:76px;height:76px;border-radius:14px;object-fit:cover;background:var(--soft-pink,#FBE7EF);display:flex;align-items:center;justify-content:center;color:var(--pink-ink,#B44A74);flex:0 0 auto}",
       ".music-art svg{width:34px;height:34px}",
       ".music-progress{height:8px;border-radius:99px;background:rgba(232,93,138,.16);overflow:hidden;margin-top:10px}",
-      ".music-progress>span{display:block;height:100%;background:linear-gradient(90deg,#F4A6C1,#E57FA6);border-radius:99px}",
+      ".music-progress>span{display:block;height:100%;background:#B94F74;border-radius:99px}",
       ".music-queue-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line,#EBDCC8)}",
       ".music-queue-main{min-width:0;flex:1}",
       ".music-queue-title{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
@@ -138,8 +138,8 @@
       '</span><div style="font-size:26px;font-weight:700">' + esc(value) + "</div></div>";
   }
   function badge(text, ok) {
-    return '<span class="badge"' + (ok === true ? ' style="background:#DFF3E6;color:#1E7A46"' :
-      ok === false ? ' style="background:#FBE3E0;color:#B03A2E"' : "") + ">" + esc(text) + "</span>";
+    return '<span class="badge"' + (ok === true ? ' style="background:#1e2e26;color:#7fcda3"' :
+      ok === false ? ' style="background:#332220;color:#e89a8f"' : "") + ">" + esc(text) + "</span>";
   }
   function switchHTML(attrs, checked, label) {
     return '<label class="switch" aria-label="' + esc(label || "Toggle") +
@@ -185,7 +185,9 @@
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
     hash: '<path d="M9 4 7 20M17 4l-2 16M4 9h17M3 15h17"/>',
-    key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16 7l3 3M13.5 9.5l2.5 2.5"/>'
+    key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16 7l3 3M13.5 9.5l2.5 2.5"/>',
+    link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><circle cx="7" cy="7.5" r="1"/><circle cx="7" cy="16.5" r="1"/>'
   };
   function icon(name, cls) {
     return '<svg class="' + (cls || "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
@@ -428,7 +430,7 @@
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
     if (!values.length) {
-      ctx.strokeStyle = "rgba(244,166,193,.35)"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#3c3c42"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(2, h / 2); ctx.lineTo(w - 2, h / 2); ctx.stroke();
       return;
     }
@@ -446,10 +448,10 @@
       var upto = Math.max(2, Math.ceil(pts.length * t));
       ctx.beginPath();
       for (var i = 0; i < upto; i++) { if (i === 0) ctx.moveTo(X(i), Y(pts[i])); else ctx.lineTo(X(i), Y(pts[i])); }
-      ctx.strokeStyle = color || "#F4A6C1"; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.strokeStyle = color || "#cf7d9b"; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
       ctx.stroke();
       ctx.lineTo(X(upto - 1), h); ctx.lineTo(X(0), h); ctx.closePath();
-      ctx.fillStyle = "rgba(232,93,138,.20)"; ctx.fill();
+      ctx.fillStyle = "rgba(185,79,116,.10)"; ctx.fill();
       ctx.beginPath();
       ctx.arc(X(upto - 1), Y(pts[upto - 1]), 3.4, 0, Math.PI * 2);
       ctx.fillStyle = "#fff"; ctx.fill();
@@ -1207,6 +1209,24 @@
       '<input class="pn-input" id="toolWhen" type="datetime-local"></div>' +
       '<div class="tool-result" id="tsResult">Pick a date above…</div>' +
       '<div class="copy-row" id="tsCopyRow"></div></div>' +
+
+      '<div class="card tool-card"><h3>' + icon("roles") + "User lookup</h3>" +
+      '<p class="pn-muted">Decode a user ID and get mention + avatar lookup links.</p>' +
+      '<div class="pn-field"><label for="toolUser">User ID</label>' +
+      '<input class="pn-input" id="toolUser" inputmode="numeric" placeholder="Discord user ID"></div>' +
+      '<div class="tool-result" id="userResult">Waiting for a user ID…</div></div>' +
+
+      '<div class="card tool-card"><h3>' + icon("link") + "Invite inspector</h3>" +
+      '<p class="pn-muted">Paste an invite link or code to inspect its shape before joining.</p>' +
+      '<div class="pn-field"><label for="toolInvite">Invite link or code</label>' +
+      '<input class="pn-input" id="toolInvite" placeholder="discord.gg/…"></div>' +
+      '<div class="tool-result" id="inviteResult">Waiting for an invite…</div></div>' +
+
+      '<div class="card tool-card"><h3>' + icon("server") + "Server lookup</h3>" +
+      '<p class="pn-muted">Decode a server (guild) ID and check when it was created.</p>' +
+      '<div class="pn-field"><label for="toolServer">Server ID</label>' +
+      '<input class="pn-input" id="toolServer" inputmode="numeric" placeholder="Discord server ID"></div>' +
+      '<div class="tool-result" id="serverResult">Waiting for a server ID…</div></div>' +
       "</div>";
 
     // Snowflake: timestamp = (id >> 22) + Discord epoch.
@@ -1273,6 +1293,24 @@
     }
     when.addEventListener("input", drawTs);
     drawTs();
+    function decodeId(v){ if(!/^\d{5,25}$/.test(v)) return null;
+      return new Date(Number((BigInt(v)>>22n)+1420070400000n)); }
+    $("toolUser").addEventListener("input", function(){
+      var v=$("toolUser").value.trim(), d=decodeId(v), out=$("userResult");
+      out.textContent = !v ? "Waiting for a user ID…" : !d ? "That does not look like a Discord user ID."
+        : "Account created: "+d.toLocaleString("en-IN")+"\nMention: <@"+v+">\nNote: username/avatar need the bot or Discord API — use !userinfo "+v+" in your server.";
+    });
+    $("toolServer").addEventListener("input", function(){
+      var v=$("toolServer").value.trim(), d=decodeId(v), out=$("serverResult");
+      out.textContent = !v ? "Waiting for a server ID…" : !d ? "That does not look like a Discord server ID."
+        : "Server created: "+d.toLocaleString("en-IN")+"\nNote: name/members need the bot in that server — use !serverinfo there.";
+    });
+    $("toolInvite").addEventListener("input", function(){
+      var v=$("toolInvite").value.trim(), out=$("inviteResult");
+      var m=v.match(/(?:discord\.gg\/|discord(?:app)?\.com\/invite\/)?([A-Za-z0-9-]{2,32})\/?$/);
+      out.textContent = !v ? "Waiting for an invite…" : !m ? "That does not look like a Discord invite."
+        : "Invite code: "+m[1]+"\nLink: https://discord.gg/"+m[1]+"\nNote: server name/expiry need Discord's invite API — open the link to verify before joining.";
+    });
   }
 
   function renderStatusPage(page) {
@@ -1313,7 +1351,7 @@
         '<p class="pn-muted">Current members, channels and roles reported by the bot.</p>' +
         '<canvas id="statusSizeChart" aria-label="Server size chart"></canvas></div></div>' +
         '<p style="text-align:center;margin-top:20px"><button type="button" class="btn btn-ghost" id="statusRetry">Refresh now</button></p>';
-      drawSparkline($("statusLatencyChart"), state.latencyHistory.slice(-24), "#E85D8A");
+      drawSparkline($("statusLatencyChart"), state.latencyHistory.slice(-24), "#cf7d9b");
       drawBarChart($("statusSizeChart"),
         [["Members", st.members], ["Channels", st.channels], ["Roles", st.roles],
          ["Commands", st.commands], ["Open tickets", st.openTickets]]
@@ -1341,13 +1379,13 @@
         var v = Number(pair[1]) || 0;
         var bh = Math.max(4, (h - 52) * (v / max)) * ease;
         var x = gap + i * (bw + gap), y = h - 30 - bh;
-        ctx.fillStyle = i % 2 ? "#F4A6C1" : "#E85D8A";
+        ctx.fillStyle = i % 2 ? "#8a5a6d" : "#cf7d9b";
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, 7); else ctx.rect(x, y, bw, bh);
         ctx.fill();
-        ctx.fillStyle = "#29232A"; ctx.font = "800 13px Nunito, sans-serif"; ctx.textAlign = "center";
+        ctx.fillStyle = "#f4f0f1"; ctx.font = "800 13px Nunito, sans-serif"; ctx.textAlign = "center";
         ctx.fillText(fmtNum(v), x + bw / 2, y - 7);
-        ctx.fillStyle = "#777078"; ctx.font = "700 11.5px Nunito, sans-serif";
+        ctx.fillStyle = "#a89ea4"; ctx.font = "700 11.5px Nunito, sans-serif";
         ctx.fillText(pair[0], x + bw / 2, h - 10);
       });
       if (t < 1 && canvas.isConnected) requestAnimationFrame(frame);
@@ -1414,19 +1452,17 @@
   // Grouped console navigation. Every existing module keeps its id and
   // renderer; the new console sections join the group they belong to.
   var MODULE_GROUPS = [
-    ["Server", [["overview", "Overview"], ["profile", "Server Profile"], ["bot", "Bot"], ["features", "Features"],
-                ["settings", "Settings"], ["serverpage", "Server Page", "New"]]],
-    ["Protection", [["security", "Security"], ["panic", "Panic Mode", "New"],
-                    ["antibetray", "Anti-Betray", "New"], ["automod", "Automod"],
-                    ["imageblock", "Image Block", "New"], ["warden", "Warden", "New"]]],
-    ["Content", [["welcome", "Welcome"], ["embeds", "Embeds"],
-                 ["containers", "Containers", "New"], ["automations", "Automations"], ["ai", "AI"]]],
-    ["Members", [["moderation", "Moderation"], ["roles", "Roles"], ["leveling", "Leveling"],
-                 ["economy", "Economy"], ["giveaways", "Giveaways"], ["suggestions", "Suggestions"]]],
+    ["Server", [["overview", "Overview"], ["commands", "Commands"], ["profile", "Server Profile"],
+                ["bot", "Bot"], ["features", "Features"], ["settings", "Settings"], ["serverpage", "Server Page", "New"]]],
+    ["Protection", [["security", "Anti-Nuke"], ["antibetray", "Anti-Betray", "New"], ["panic", "Panic Mode", "New"],
+                    ["warden", "Warden", "New"], ["backups", "Backups"]]],
+    ["Content", [["automod", "Automod"], ["imageblock", "Image Block", "New"],
+                 ["welcome", "Welcome"], ["embeds", "Embeds"], ["automations", "Automations"], ["ai", "AI"]]],
+    ["Members", [["roles", "Roles"], ["tickets", "Tickets"], ["moderation", "Moderation"],
+                 ["leveling", "Leveling"], ["economy", "Economy"], ["giveaways", "Giveaways"], ["suggestions", "Suggestions"]]],
     ["Voice", [["voicehubs", "Voice Hubs", "New"], ["music", "Music", "New"]]],
-    ["Messages", [["commands", "Commands"], ["tickets", "Tickets"]]],
-    ["Records", [["logs", "Logs"], ["serverlog", "Server Log", "New"],
-                 ["analytics", "Analytics"], ["backups", "Backups"]]]
+    ["Messages", [["containers", "Containers", "New"]]],
+    ["Records", [["serverlog", "Server Log", "New"], ["logs", "Logs"], ["analytics", "Analytics"]]]
   ];
   var MODULES = [];
   MODULE_GROUPS.forEach(function (g) { g[1].forEach(function (m) { MODULES.push(m); }); });
@@ -1538,6 +1574,11 @@
             '</div><p class="pn-muted">' + esc(f.description || "") + "</p></div>";
         }).join("") + "</div>";
       }
+      html += '<h3 class="pn-section-title">Open a module</h3><div class="launcher-grid">' +
+        MODULES.filter(function(m){return m[0]!=="overview";}).map(function(m){
+          return '<button type="button" class="launcher-card" data-launch="'+esc(m[0])+'">'+icon(m[0])+
+            '<span><strong>'+esc(m[1])+'</strong><small>'+esc(moduleGroupOf(m[0]))+'</small></span></button>';
+        }).join("") + "</div>";
       var cases = pickArray(d, ["recent_cases"]);
       html += '<h3 class="pn-section-title">Recent moderation cases</h3>' +
         (cases.length ? tableHTML(cases) : emptyHTML("No recent moderation cases."));
@@ -1545,6 +1586,9 @@
       html += '<h3 class="pn-section-title">Recent tickets</h3>' +
         (tickets.length ? tableHTML(tickets) : emptyHTML("No recent tickets."));
       content.innerHTML = html;
+      content.querySelectorAll("[data-launch]").forEach(function(b){
+        b.addEventListener("click",function(){ navigate(b.getAttribute("data-launch")); });
+      });
     });
   }
 
@@ -1575,14 +1619,41 @@
         if (c.category && categories.indexOf(c.category) === -1) categories.push(c.category);
       });
       categories.sort();
-      content.innerHTML =
+      content.innerHTML = segTabsHTML("cmdTabs",
+        [["toggles","Toggles"],["bulk","Bulk"],["rules","Channel rules"],["ignored","Ignored"]],"toggles") +
+        '<div id="cmdPanelToggles">' +
         '<div class="pn-row" style="margin-bottom:14px">' +
         '<input class="pn-input" id="cmdSearch" type="search" placeholder="Search commands..." style="flex:2 1 220px;width:auto">' +
         '<select class="pn-input" id="cmdCategory" style="flex:1 1 180px;width:auto">' +
         '<option value="">All categories</option>' +
         categories.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + "</option>"; }).join("") +
         "</select></div>" +
-        '<p class="pn-muted" id="cmdCount" style="margin-bottom:10px"></p><div id="cmdTable"></div>';
+        '<p class="pn-muted" id="cmdCount" style="margin-bottom:10px"></p><div id="cmdTable"></div></div>' +
+        '<div id="cmdPanelBulk" hidden><div class="card"><h3>Bulk enable / disable</h3>' +
+        '<p class="pn-muted">Apply to every command in a category using the same toggle the bot already uses.</p>' +
+        '<div class="pn-row"><select class="pn-input" id="bulkCat" style="flex:1 1 200px;width:auto">' +
+        categories.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+"</option>";}).join("") + "</select>" +
+        '<button type="button" class="btn btn-primary" id="bulkOn">Enable category</button>' +
+        '<button type="button" class="btn btn-ghost" id="bulkOff">Disable category</button></div></div></div>' +
+        '<div id="cmdPanelRules" hidden><div class="card"><h3>Channel rules</h3>' +
+        '<p class="pn-muted">Per-channel command rules are config-only right now — the bot backend does not enforce them yet, so nothing here pretends to save. Use Toggles to disable a command everywhere.</p></div></div>' +
+        '<div id="cmdPanelIgnored" hidden><div class="card"><h3>Ignored channels &amp; roles</h3>' +
+        '<p class="pn-muted">Ignored lists are config-only right now — not enforced by the bot backend yet. This tab stays honest until the backend wires it.</p></div></div>';
+      bindSegTabs(content,"cmdTabs",function(tab){
+        ["Toggles","Bulk","Rules","Ignored"].forEach(function(n){
+          var el=$("cmdPanel"+n); if(el) el.hidden = n.toLowerCase()!==tab;
+        });
+      });
+      function bulkSet(enabled){
+        var cat=$("bulkCat").value;
+        var rows=all.filter(function(c){return c.category===cat;});
+        Promise.all(rows.map(function(c){
+          return apiPost("/api/commands/toggle",{name:c.name,enabled:enabled}).then(function(){c.enabled=enabled;});
+        })).then(function(){ toast(cat+" commands "+(enabled?"enabled.":"disabled.")); draw(); })
+          .catch(function(e){ toast(e.message||"Bulk update failed.",true); });
+      }
+      $("bulkOn").addEventListener("click",function(){bulkSet(true);});
+      $("bulkOff").addEventListener("click",function(){bulkSet(false);});
 
       function draw() {
         var q = ($("cmdSearch").value || "").toLowerCase();
@@ -1763,7 +1834,42 @@
         } });
         ticketsHTML = tableHTML(rows, cols);
       }
-      content.innerHTML = cards + ticketsHTML + transcriptsSection(both[1]);
+      content.innerHTML = segTabsHTML("ticketTabs",[["panels","Panels"],["tickets","Tickets"]],"tickets") +
+        '<div id="ticketPanelPanels" hidden><div class="card"><h3>Ticket panels</h3>' +
+        '<p class="pn-muted">Panels members click to open a ticket. Build one here — saving posts to the bot panel endpoint; if the backend rejects it, you will see the error, never a fake success.</p>' +
+        '<div class="pn-row"><button type="button" class="btn btn-primary" id="ticketNewPanel">New panel</button>' +
+        '<button type="button" class="btn btn-ghost" id="ticketAiPanel">Build with AI</button></div>' +
+        '<div id="ticketPanelDraft" style="margin-top:14px"></div></div></div>' +
+        '<div id="ticketPanelTickets">' + cards + ticketsHTML + transcriptsSection(both[1]) + "</div>";
+      bindSegTabs(content,"ticketTabs",function(tab){
+        $("ticketPanelPanels").hidden = tab!=="panels";
+        $("ticketPanelTickets").hidden = tab!=="tickets";
+      });
+      function panelForm(prefill){
+        prefill = prefill || {};
+        openDialog("New ticket panel",
+          '<div class="pn-field"><label>Panel title</label><input class="pn-input" id="tpTitle" value="'+esc(prefill.title||"Support")+'"></div>' +
+          '<div class="pn-field"><label>Description</label><textarea class="pn-input" id="tpDesc" rows="3">'+esc(prefill.description||"Open a ticket and staff will help you.")+"</textarea></div>" +
+          '<div class="pn-field"><label>Button label</label><input class="pn-input" id="tpButton" value="'+esc(prefill.button||"Open ticket")+'"></div>' +
+          '<div class="pn-field"><label>Channel ID</label><input class="pn-input" id="tpChannel" placeholder="Channel where the panel posts"></div>',
+          [{label:"Cancel"},{label:"Save panel",primary:true,keepOpen:true,onClick:function(){
+            var body={title:$("tpTitle").value.trim(),description:$("tpDesc").value.trim(),
+              button:$("tpButton").value.trim(),channel_id:$("tpChannel").value.trim()};
+            postToast("/api/panel",body,"Ticket panel saved.").then(closeDialog).catch(function(){});
+          }}]);
+      }
+      $("ticketNewPanel").addEventListener("click",function(){panelForm();});
+      $("ticketAiPanel").addEventListener("click",function(){
+        openDialog("Build with AI",
+          '<p class="pn-muted">Describe the panel you want. This drafts the wording locally for you to review — nothing is sent anywhere until you save.</p>' +
+          '<div class="pn-field"><label>What is this panel for?</label><input class="pn-input" id="tpAiPrompt" placeholder="e.g. billing help for hosting customers"></div>',
+          [{label:"Cancel"},{label:"Draft panel",primary:true,onClick:function(){
+            var topic=($("tpAiPrompt").value.trim()||"support");
+            panelForm({title:topic.charAt(0).toUpperCase()+topic.slice(1),
+              description:"Need help with "+topic+"? Open a ticket below and staff will be with you shortly. Please share as much detail as you can.",
+              button:"Open ticket"});
+          }}]);
+      });
       bindRetry(content);
       content.querySelectorAll("[data-ticket-action]").forEach(function (btn) {
         btn.addEventListener("click", function () {
@@ -1933,28 +2039,77 @@
     return getConfig(true).then(function (cfg) {
       if (!stillOn("security")) return;
       var an = isObj(cfg.antinuke) ? cfg.antinuke : {};
+      var extras = Array.isArray(an.extra_owners) ? an.extra_owners : [];
+      var extraRows = extras.length ? extras.map(function (x) {
+        return '<div class="pn-row"><span style="flex:1 1 auto">' +
+          esc(x.name || "Unknown member") + ' <span class="pn-muted">(' + esc(x.id) + ")</span></span>" +
+          '<button type="button" class="btn btn-danger btn-sm" data-extra-remove="' +
+          esc(x.id) + '">Remove</button></div>';
+      }).join("") : '<p class="pn-muted">No extra owners yet.</p>';
       content.innerHTML = '<div class="pn-grid">' +
         '<div class="card"><div class="pn-toggle-row"><strong>Anti-nuke</strong>' +
         switchHTML('id="secAntinuke"', !!an.enabled, "Anti-nuke") + "</div>" +
-        '<p class="pn-muted">Stops mass channel/role deletions and mass bans.</p>' +
+        '<p class="pn-muted">Stops mass channel/role deletions and mass bans. ' +
+        "Owner-only module: only the server owner and extra owners can change it.</p>" +
         '<div class="pn-field" style="margin-top:10px"><label for="secLimit">Action limit</label>' +
         '<input class="pn-input" id="secLimit" type="number" min="2" max="20" value="' +
         esc(an.limit === undefined ? 3 : an.limit) + '"></div>' +
+        '<div class="pn-toggle-row"><span><strong>Attack reversal</strong><br>' +
+        '<span class="pn-muted">Restore deleted channels/roles with permissions, ' +
+        "lift attacker bans, quarantine the actor.</span></span>" +
+        switchHTML('id="secRestore"', an.restore_enabled !== false, "Attack reversal") + "</div>" +
         '<button type="button" class="btn btn-primary" id="secAntinukeSave">Save anti-nuke</button></div>' +
+        '<div class="card"><h3>Extra owners</h3>' +
+        '<p class="pn-muted">Server owner: ' + esc(an.owner_id || "—") + ". " +
+        "Extra owners can change anti-nuke, panic and Warden settings. " +
+        "Only the server owner can add or remove them.</p>" +
+        extraRows +
+        '<div class="pn-row" style="margin-top:10px">' +
+        '<input class="pn-input" id="secExtraId" inputmode="numeric" ' +
+        'placeholder="User ID to make extra owner" style="flex:1 1 200px;width:auto">' +
+        '<button type="button" class="btn btn-primary" id="secExtraAdd">Add extra owner</button></div></div>' +
         toggleCard("Captcha verification", "New members must complete captcha verification.", "secCaptcha", cfg.captcha) +
         toggleCard("Raid mode", "Locks the server down during a raid.", "secRaidmode", cfg.raidmode) +
         "</div>";
       function saveAntinuke() {
         var limit = Number($("secLimit").value) || 3;
-        return postToast("/api/config/antinuke",
-          { enabled: $("secAntinuke").checked, limit: limit }, "Anti-nuke settings saved.")
+        var body = { enabled: $("secAntinuke").checked, limit: limit,
+                     restore_enabled: $("secRestore").checked };
+        return postToast("/api/config/antinuke", body, "Anti-nuke settings saved.")
           .then(function () {
-            if (state.config) state.config.antinuke = { enabled: $("secAntinuke").checked, limit: limit };
+            if (state.config && isObj(state.config.antinuke)) {
+              Object.assign(state.config.antinuke, body);
+            }
           });
       }
       $("secAntinukeSave").addEventListener("click", function () { saveAntinuke().catch(function () {}); });
       $("secAntinuke").addEventListener("change", function () {
         saveAntinuke().catch(function () { $("secAntinuke").checked = !$("secAntinuke").checked; });
+      });
+      $("secExtraAdd").addEventListener("click", function () {
+        var id = $("secExtraId").value.trim();
+        if (!/^\d{5,25}$/.test(id)) { toast("Enter a valid Discord user ID.", true); return; }
+        confirmDialog("Make extra owner?",
+          "User " + id + " will be able to change anti-nuke, panic and Warden settings.",
+          "Add extra owner", function () {
+            postToast("/api/config/extraowners", { action: "add", user_id: id },
+              "Extra owner added.")
+              .then(function () { if (stillOn("security")) navigate("security"); })
+              .catch(function () {});
+          });
+      });
+      content.querySelectorAll("[data-extra-remove]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-extra-remove");
+          confirmDialog("Remove extra owner?",
+            "User " + id + " will lose owner-only module access.",
+            "Remove", function () {
+              postToast("/api/config/extraowners", { action: "remove", user_id: id },
+                "Extra owner removed.")
+                .then(function () { if (stillOn("security")) navigate("security"); })
+                .catch(function () {});
+            }, true);
+        });
       });
       $("secCaptcha").addEventListener("change", function () {
         var on = $("secCaptcha").checked;
@@ -1978,21 +2133,55 @@
     return getConfig(true).then(function (cfg) {
       if (!stillOn("automod")) return;
       var am = isObj(cfg.automod) ? cfg.automod : {};
+      var punishments = isObj(am.punishments) ? am.punishments : {};
+      var order = Array.isArray(am.punishment_order) && am.punishment_order.length
+        ? am.punishment_order : ["invite", "badword", "link", "mention_spam", "caps"];
+      var punishmentOptions = ["delete", "warn", "timeout", "kick", "ban"];
+      var labels = { invite: "Discord invite", badword: "Bad word", link: "Link",
+                     mention_spam: "Mention spam", caps: "Caps spam" };
+      var punishmentRows = order.map(function (name, i) {
+        return '<div class="pn-row"><span style="flex:1 1 auto"><strong>' + (i + 1) +
+          ". " + esc(labels[name] || name) + '</strong></span>' +
+          '<select class="pn-input" id="amPunish-' + esc(name) + '" style="width:auto">' +
+          punishmentOptions.map(function (pun) {
+            return '<option value="' + pun + '"' +
+              ((punishments[name] || "delete") === pun ? " selected" : "") + ">" +
+              pun.charAt(0).toUpperCase() + pun.slice(1) + "</option>";
+          }).join("") + "</select></div>";
+      }).join("");
       content.innerHTML = '<div class="pn-grid">' +
         toggleCard("Automod", "Master switch for automatic moderation.", "amEnabled", am.enabled) +
         toggleCard("Anti-link", "Block links posted by members.", "amAntilink", am.antilink) +
         toggleCard("Anti-invite", "Block Discord invite links.", "amAntiinvite", am.antiinvite) +
+        toggleCard("Caps filter", "Shouting in all caps gets removed.", "amCaps", am.caps) +
+        toggleCard("Mention spam", "Mass mentions are blocked.", "amMentions", am.mentions) +
+        toggleCard("Scam protection", "Known scam links and fake giveaways are blocked.", "amScam", am.scam) +
         "</div>" +
+        '<div class="card" style="margin-top:14px"><h3>Punishment order</h3>' +
+        '<p class="pn-muted">Filters compose: when several filters hit one message, ' +
+        "only ONE punishment is applied — the most severe one " +
+        "(ban &gt; kick &gt; timeout &gt; warn &gt; delete). " +
+        "Ties break by the filter priority below. Image Block and the scam " +
+        "filter run before automod, in that order.</p>" +
+        punishmentRows + "</div>" +
         '<div class="card" style="margin-top:14px"><div class="pn-field">' +
         '<label for="amBadwords">Bad words (one per line)</label>' +
         '<textarea class="pn-input" id="amBadwords" rows="6" placeholder="One bad word per line">' +
         esc((Array.isArray(am.badwords) ? am.badwords : []).join("\n")) + "</textarea></div>" +
         '<button type="button" class="btn btn-primary" id="amSave">Save automod settings</button></div>';
       $("amSave").addEventListener("click", function () {
+        var punishmentsBody = {};
+        order.forEach(function (name) {
+          var el = $("amPunish-" + name);
+          if (el) punishmentsBody[name] = el.value;
+        });
         var body = {
           enabled: $("amEnabled").checked,
           antilink: $("amAntilink").checked,
           antiinvite: $("amAntiinvite").checked,
+          caps: $("amCaps").checked, mentions: $("amMentions").checked,
+          scam: $("amScam").checked,
+          punishments: punishmentsBody,
           badwords: $("amBadwords").value.split("\n").map(function (w) { return w.trim(); }).filter(Boolean)
         };
         postToast("/api/config/automod", body, "Automod settings saved.")
@@ -2300,6 +2489,22 @@
   // Loads a console section; draw(content, data, save) renders it.
   // save(body, successMsg) POSTs back to the same section and toasts the
   // backend's own message. Failures surface as errors, never fake success.
+  function segTabsHTML(id, tabs, active) {
+    return '<div class="seg-tabs" id="' + esc(id) + '" role="tablist">' + tabs.map(function (t) {
+      return '<button type="button" role="tab" data-seg-tab="' + esc(t[0]) + '"' +
+        (t[0] === active ? ' class="active" aria-selected="true"' : ' aria-selected="false"') + ">" + esc(t[1]) + "</button>";
+    }).join("") + "</div>";
+  }
+  function bindSegTabs(root, id, onPick) {
+    var wrap = root.querySelector("#" + id); if (!wrap) return;
+    wrap.querySelectorAll("[data-seg-tab]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        wrap.querySelectorAll("[data-seg-tab]").forEach(function (x) { x.classList.remove("active"); x.setAttribute("aria-selected","false"); });
+        b.classList.add("active"); b.setAttribute("aria-selected","true");
+        onPick(b.getAttribute("data-seg-tab"));
+      });
+    });
+  }
   function consoleModule(moduleId, section, title, desc, draw) {
     return function (content) {
       return apiGet(consolePath(section)).then(function (data) {
@@ -2507,7 +2712,9 @@
       var blocked = pickArray(data, ["recent_blocked", "blocked", "recent"]);
       content.innerHTML =
         moduleHeadHTML("Image Block", "Blocks unsafe, scam and invite images before members see them.") +
-        '<div class="card"><h3>Scanning</h3><div id="ibForm">' +
+        segTabsHTML("ibTabs",[["blocklist","Blocklist"],["settings","Settings"],["test","Test"],["maintenance","Maintenance"]],"settings") +
+        '<div id="ibPanelBlocklist" hidden>' + listSectionHTML("Recently blocked", blocked, "No blocked images reported yet.") + "</div>" +
+        '<div id="ibPanelSettings"><div class="card"><h3>Scanning</h3><div id="ibForm">' +
         settingsFormHTML([
           { key: "enabled", label: "Image Block enabled", type: "toggle" },
           { key: "scan_attachments", label: "Scan uploaded images", type: "toggle" },
@@ -2519,8 +2726,30 @@
             options: [["delete", "Delete"], ["warn", "Delete + warn"], ["timeout", "Delete + timeout"]] },
           { key: "whitelist_channel_ids", label: "Whitelisted channel IDs", type: "textarea",
             placeholder: "One channel ID per line — images there are not scanned" }
-        ], cfg) + "</div></div>" +
-        listSectionHTML("Recently blocked", blocked, "No blocked images reported yet.");
+        ], cfg) + "</div></div></div>" +
+        '<div id="ibPanelTest" hidden><div class="card"><h3>Test an image URL</h3>' +
+        '<p class="pn-muted">Config-only test: paste a URL to check its shape. Live scanning verdicts need the bot backend.</p>' +
+        '<div class="pn-row"><input class="pn-input" id="ibTestUrl" placeholder="https://…/image.png" style="flex:1 1 240px;width:auto">' +
+        '<button type="button" class="btn btn-primary" id="ibTestBtn">Check</button></div>' +
+        '<div class="tool-result" id="ibTestResult" style="margin-top:12px">Waiting for a URL…</div></div></div>' +
+        '<div id="ibPanelMaintenance" hidden><div class="card"><h3>Maintenance</h3>' +
+        '<p class="pn-muted">Clear the recent-blocked list stored by the bot.</p>' +
+        '<button type="button" class="btn btn-ghost" id="ibClear">Clear recent blocked</button></div></div>';
+      bindSegTabs(content,"ibTabs",function(tab){
+        ["Blocklist","Settings","Test","Maintenance"].forEach(function(n){
+          var el=$("ibPanel"+n); if(el) el.hidden=n.toLowerCase()!==tab;
+        });
+      });
+      $("ibTestBtn").addEventListener("click",function(){
+        var v=$("ibTestUrl").value.trim();
+        $("ibTestResult").textContent = /^https:\/\/.+\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(v)
+          ? "Looks like a direct image URL — it would be scanned when posted."
+          : "Not a direct image URL — embeds/links are scanned only if that toggle is on.";
+      });
+      $("ibClear").addEventListener("click",function(){
+        save({action:"clear_recent"},"Recent blocked list cleared.")
+          .then(function(){ if(stillOn("imageblock")) navigate("imageblock"); }).catch(function(){});
+      });
       attachSaveBar(content, function (values) { return save(values, "Image Block settings saved."); });
     });
 
@@ -2552,7 +2781,8 @@
       var hubs = pickArray(data, ["hubs", "active_hubs", "channels"]);
       content.innerHTML =
         moduleHeadHTML("Voice Hubs", "Join-to-create voice channels that clean themselves up.") +
-        '<div class="card"><h3>Hub settings</h3><div id="vhForm">' +
+        segTabsHTML("vhTabs",[["hubs","Hubs"],["live","Live"],["memory","Member memory"]],"hubs") +
+        '<div id="vhPanelHubs"><div class="card"><h3>Create / configure hub</h3><div id="vhForm">' +
         settingsFormHTML([
           { key: "enabled", label: "Voice Hubs enabled", type: "toggle" },
           { key: "hub_channel_id", label: "Hub channel ID", type: "text", placeholder: "Voice channel members join to create their own" },
@@ -2561,8 +2791,20 @@
           { key: "user_limit", label: "Default user limit (0 = unlimited)", type: "number", placeholder: "0" },
           { key: "auto_delete", label: "Delete when empty", type: "toggle" },
           { key: "owner_controls", label: "Owner can lock / rename", type: "toggle" }
-        ], cfg) + "</div></div>" +
-        listSectionHTML("Active hubs", hubs, "No active voice hubs right now.");
+        ], cfg) + "</div></div></div>" +
+        '<div id="vhPanelLive" hidden>' + listSectionHTML("Live hubs", hubs, "No active voice hubs right now.") + "</div>" +
+        '<div id="vhPanelMemory" hidden><div class="card"><h3>Member memory</h3>' +
+        '<p class="pn-muted">Remember each member\'s last channel name and limit. Config-only until the bot backend enforces it.</p>' +
+        '<div id="vhMemoryForm">' + settingsFormHTML([
+          { key: "remember_name", label: "Remember channel name", type: "toggle" },
+          { key: "remember_limit", label: "Remember user limit", type: "toggle" },
+          { key: "remember_lock", label: "Remember lock state", type: "toggle" }
+        ], cfg) + "</div></div></div>";
+      bindSegTabs(content,"vhTabs",function(tab){
+        ["Hubs","Live","Memory"].forEach(function(n){
+          var el=$("vhPanel"+n); if(el) el.hidden=n.toLowerCase()!==tab;
+        });
+      });
       attachSaveBar(content, function (values) { return save(values, "Voice Hub settings saved."); });
     });
 
@@ -2572,12 +2814,15 @@
       var cfg = sectionConfig(data, "serverlog");
       var events = isObj(cfg.events) ? cfg.events : cfg;
       var entries = pickArray(data, ["entries", "logs", "recent"]);
-      var eventFields = [
+      var eventCats = [
         ["message_delete", "Message deleted"], ["message_edit", "Message edited"],
         ["member_join", "Member joined"], ["member_leave", "Member left"],
-        ["member_ban", "Member banned"], ["role_update", "Roles changed"],
-        ["channel_update", "Channels changed"], ["voice_update", "Voice activity"]
-      ].map(function (e) { return { key: "event_" + e[0], label: e[1], type: "toggle" }; });
+        ["member_ban", "Member banned"], ["member_kick", "Member kicked"],
+        ["role_update", "Roles changed"], ["channel_update", "Channels changed"],
+        ["voice_update", "Voice activity"], ["invite_create", "Invite created"],
+        ["mod_action", "Moderation actions"]
+      ];
+      var eventFields = eventCats.map(function (e) { return { key: "event_" + e[0], label: e[1], type: "toggle" }; });
       var flat = Object.assign({}, cfg);
       eventFields.forEach(function (f) {
         var raw = f.key.replace(/^event_/, "");
@@ -2589,7 +2834,13 @@
         settingsFormHTML([
           { key: "enabled", label: "Server Log enabled", type: "toggle" },
           { key: "log_channel_id", label: "Log channel ID", type: "text", placeholder: "Channel ID where logs are posted" }
-        ].concat(eventFields), flat) + "</div></div>" +
+        ], flat) + '</div></div><h3 class="pn-section-title">Event categories</h3><div class="log-cat-grid">' +
+        eventCats.map(function(e){
+          return '<div class="card"><div class="pn-toggle-row"><strong>'+esc(e[1])+"</strong>" +
+            switchHTML('data-cfg-field="event_'+esc(e[0])+'" data-cfg-type="toggle"', !!flat["event_"+e[0]], e[1]) +
+            '</div><div class="pn-field" style="margin-top:10px"><label>Channel ID (optional)</label>' +
+            '<input class="pn-input" data-cfg-field="channel_'+esc(e[0])+'" data-cfg-type="text" placeholder="Defaults to log channel" value="'+esc(flat["channel_"+e[0]]||"")+'"></div></div>';
+        }).join("") + "</div>" +
         listSectionHTML("Recent entries", entries, "No log entries returned yet.");
       attachSaveBar(content, function (values) {
         var ev = {};
@@ -3048,6 +3299,41 @@
     });
   }
 
+  function renderRoles(content) {
+    return apiGet("/api/roles").then(function (d) {
+      if (!stillOn("roles")) return;
+      var rows = pickArray(d, ["roles"]);
+      function roleOptions() {
+        return rows.map(function(r){
+          var id=r.id||r.role_id||"", name=r.name||id;
+          return '<option value="'+esc(id)+'">'+esc(name)+"</option>";
+        }).join("");
+      }
+      content.innerHTML = moduleHeadHTML("Roles","Automatic roles — on join, in voice, and by keyword.") +
+        segTabsHTML("roleTabs",[["join","On join"],["voice","In voice"],["keyword","By keyword"],["all","All roles"]],"join") +
+        '<div id="rolePanelJoin"><div class="card"><h3>Auto-role on join</h3>' +
+        '<p class="pn-muted">Role given to every new member. Saving uses the bot config endpoint.</p>' +
+        '<div class="pn-row"><select class="pn-input" id="roleJoinSelect" style="flex:1 1 220px;width:auto">'+roleOptions()+'</select>' +
+        '<button type="button" class="btn btn-primary" id="roleJoinSave">Save auto-role</button></div></div></div>' +
+        '<div id="rolePanelVoice" hidden><div class="card"><h3>Role while in voice</h3>' +
+        '<p class="pn-muted">Config-only right now — the bot backend does not enforce voice roles yet.</p>' +
+        '<select class="pn-input" disabled>'+roleOptions()+'</select></div></div>' +
+        '<div id="rolePanelKeyword" hidden><div class="card"><h3>Role by keyword</h3>' +
+        '<p class="pn-muted">Config-only right now — keyword roles are not enforced by the bot backend yet.</p>' +
+        '<div class="pn-row"><input class="pn-input" placeholder="Keyword" disabled style="flex:1 1 180px;width:auto">' +
+        '<select class="pn-input" disabled style="flex:1 1 180px;width:auto">'+roleOptions()+'</select></div></div></div>' +
+        '<div id="rolePanelAll" hidden>' + (rows.length ? tableHTML(rows) : emptyHTML("No roles returned by the bot.")) + "</div>";
+      bindSegTabs(content,"roleTabs",function(tab){
+        ["Join","Voice","Keyword","All"].forEach(function(n){
+          var el=$("rolePanel"+n); if(el) el.hidden=n.toLowerCase()!==tab;
+        });
+      });
+      $("roleJoinSave").addEventListener("click",function(){
+        postToast("/api/config/autorole",{role_id:$("roleJoinSelect").value},"Auto-role saved.").catch(function(){});
+      });
+    });
+  }
+
   var RENDERERS = {
     profile: renderServerProfile,
     overview: renderOverview,
@@ -3060,7 +3346,7 @@
     moderation: renderModeration,
     security: renderSecurity,
     automod: renderAutomod,
-    roles: genericModule("roles", "/api/roles", ["roles"], "No roles returned by the bot.", true),
+    roles: renderRoles,
     leveling: genericModule("leveling", "/api/leveling", ["leaderboard", "top", "users", "levels"], "No leveling data yet.", true),
     giveaways: genericModule("giveaways", "/api/giveaways", ["giveaways", "active"], "No giveaways found.", false),
     suggestions: genericModule("suggestions", "/api/suggestions", ["suggestions"], "No suggestions yet.", true),
@@ -3303,49 +3589,89 @@
   }
 })();
 
-/* ===== CRAZY PREMIUM EFFECTS ===== */
-(function(){
+/* ===== Quiet motion: reveal, progress, gentle parallax, explorer ===== */
+(function () {
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var fine = matchMedia("(pointer: fine)").matches;
-  function ready(fn){ if(document.readyState!=="loading") fn(); else document.addEventListener("DOMContentLoaded",fn); }
-  ready(function(){
-    var hero=document.querySelector(".hero");
-    if(hero && !reduce){
-      var tx=.5,ty=.4,x=.5,y=.4;
-      hero.addEventListener("pointermove",function(e){var r=hero.getBoundingClientRect();tx=(e.clientX-r.left)/r.width;ty=(e.clientY-r.top)/r.height;});
-      (function loop(){x+=(tx-x)*.06;y+=(ty-y)*.06;hero.style.setProperty("--px",x.toFixed(3));hero.style.setProperty("--py",y.toFixed(3));requestAnimationFrame(loop);})();
-    }
-    if(fine && !reduce){
-      var glow=document.createElement("div");glow.className="cursor-glow";document.body.appendChild(glow);
-      addEventListener("pointermove",function(e){glow.style.left=e.clientX+"px";glow.style.top=e.clientY+"px";},{passive:true});
-      document.querySelectorAll(".btn-primary,.magnetic").forEach(function(b){
-        b.addEventListener("pointermove",function(e){var r=b.getBoundingClientRect();b.style.transform="translate("+((e.clientX-r.left-r.width/2)*.18)+"px,"+((e.clientY-r.top-r.height/2)*.28)+"px)";});
-        b.addEventListener("pointerleave",function(){b.style.transform="";});
+  function ready(fn) { if (document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  var EXPLORER = {
+    security: ["Security", "Anti-nuke, raid mode and automod that act before damage spreads.", [
+      ["!antinuke", "Configure mass-action protection"], ["!raidmode", "Lock the server during a raid"],
+      ["!panic", "Emergency lockdown"], ["!automod", "Bad words, links and spam filters"],
+      ["!captcha", "Verification challenge"], ["!scamfilter", "Scam-link protection"]]],
+    moderation: ["Moderation", "Every action logged with a case history your staff can trust.", [
+      ["!ban", "Ban with reason and case"], ["!kick", "Remove a member"],
+      ["!timeout", "Mute for a set duration"], ["!warn", "Warning with history"],
+      ["!purge", "Bulk-delete messages"], ["!slowmode", "Limit message rate"]]],
+    tickets: ["Tickets & Support", "Panels, claiming and transcripts without a separate bot.", [
+      ["!ticketclaim", "Claim an open ticket"], ["!ticketclose", "Close with transcript"],
+      ["!transcript", "Shareable HTML transcript"], ["!ticketadd", "Add a member to a ticket"],
+      ["!faq", "Instant answers"], ["!ask", "Ask the support system"]]],
+    music: ["Music", "A clean queue, soft by default, from Discord or the dashboard.", [
+      ["!play", "Play or queue a track"], ["!skip", "Next track"],
+      ["!queue", "See what is coming"], ["!nowplaying", "Current track"],
+      ["!volume", "Set volume"], ["!loop", "Loop track or queue"]]],
+    community: ["Community", "Leveling, economy and events that keep members around.", [
+      ["!rank", "Level and XP card"], ["!balance", "Coins and wallet"],
+      ["!daily", "Daily reward"], ["!gstart", "Start a giveaway"],
+      ["!poll", "Quick poll"], ["!suggest", "Suggestion board"]]]
+  };
+  ready(function () {
+    /* Command explorer tabs */
+    var panel = document.getElementById("explorerPanel");
+    var tabs = document.querySelectorAll(".explorer-tab");
+    function drawExplorer(key) {
+      var d = EXPLORER[key]; if (!d || !panel) return;
+      panel.innerHTML = "<h3>" + d[0] + "</h3><p>" + d[1] + "</p>" +
+        '<div class="explorer-cmds">' + d[2].map(function (c) {
+          return '<div class="explorer-cmd"><code>' + c[0] + "</code><span>" + c[1] + "</span></div>";
+        }).join("") + "</div>";
+      tabs.forEach(function (t) {
+        var on = t.getAttribute("data-explorer") === key;
+        t.classList.toggle("active", on);
+        t.setAttribute("aria-selected", on ? "true" : "false");
       });
-      document.querySelectorAll(".feature-card,.cmd-card").forEach(function(c){
-        c.addEventListener("pointermove",function(e){var r=c.getBoundingClientRect();c.style.setProperty("--mx",((e.clientX-r.left)/r.width*100)+"%");c.style.setProperty("--my",((e.clientY-r.top)/r.height*100)+"%");});
-      });
-      var lc=document.getElementById("liveConsole");
-      if(lc){lc.addEventListener("pointermove",function(e){var r=lc.getBoundingClientRect();var rx=((e.clientY-r.top)/r.height-.5)*-7,ry=((e.clientX-r.left)/r.width-.5)*9;lc.style.transform="perspective(900px) rotateX("+rx+"deg) rotateY("+ry+"deg)";});lc.addEventListener("pointerleave",function(){lc.style.transform="";});}
     }
-    var els=document.querySelectorAll(".section-head,.feature-card,.cmd-card,.step-card,.access-card,.free-panel,.faq-item,.final-cta");
-    els.forEach(function(el,i){el.classList.add("reveal");el.style.transitionDelay=(i%4)*70+"ms";});
-    if("IntersectionObserver" in window && !reduce){
-      var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target);}});},{threshold:.12});
-      els.forEach(function(el){io.observe(el);});
-    } else els.forEach(function(el){el.classList.add("in");});
-    /* scramble eyebrow */
-    var eye=document.querySelector(".hero .status-pill span:last-child");
-    /* animated counters when stats land */
-    var stats=document.getElementById("publicStats");
-    if(stats && !reduce){
-      new MutationObserver(function(){
-        stats.querySelectorAll(".stat-value,.stat-card strong,.stat-card b").forEach(function(n){
-          if(n.dataset.counted) return; var target=parseInt((n.textContent||"").replace(/[^0-9]/g,""),10);
-          if(!target) return; n.dataset.counted="1"; var t0=performance.now();
-          (function tick(t){var p=Math.min(1,(t-t0)/1100);n.textContent=Math.round(target*(1-Math.pow(1-p,3))).toLocaleString("en-IN");if(p<1)requestAnimationFrame(tick);})(t0);
+    tabs.forEach(function (t) {
+      t.addEventListener("click", function () { drawExplorer(t.getAttribute("data-explorer")); });
+    });
+    drawExplorer("security");
+
+    /* Scroll reveal — fade and a short rise, staggered lightly */
+    var els = document.querySelectorAll(
+      ".section-head,.module-card,.feature-card,.cmd-card,.step-card,.access-card," +
+      ".show-panel,.explorer,.compare-wrap,.free-panel,.faq-item,.final-cta,.server-card,.tool-card");
+    if (reduce || !("IntersectionObserver" in window)) {
+      els.forEach(function (el) { el.classList.add("in"); });
+    } else {
+      els.forEach(function (el, i) {
+        el.classList.add("reveal");
+        el.style.transitionDelay = (i % 4) * 60 + "ms";
+      });
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
         });
-      }).observe(stats,{childList:true,subtree:true,characterData:true});
+      }, { threshold: 0.1, rootMargin: "0px 0px -40px 0px" });
+      els.forEach(function (el) { io.observe(el); });
     }
+
+    /* Scroll progress + gentle hero parallax (max 12px) */
+    var bar = document.getElementById("scrollProgress");
+    var consoleCard = document.getElementById("liveConsole");
+    var ticking = false;
+    function onScroll() {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(function () {
+        ticking = false;
+        var doc = document.documentElement;
+        var max = doc.scrollHeight - innerHeight;
+        if (bar) bar.style.width = (max > 0 ? Math.min(100, scrollY / max * 100) : 0) + "%";
+        if (consoleCard && !reduce && scrollY < innerHeight) {
+          consoleCard.style.transform = "translateY(" + Math.min(12, scrollY * 0.03) + "px)";
+        }
+      });
+    }
+    addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
   });
 })();
