@@ -1,30 +1,34 @@
-// Petalnodes Bot Dashboard — live stats bot API se, warna saaf offline state.
+// Petalnodes Bot — public landing page with a private admin control panel.
+// Visitors only ever see the public view. The control panel appears after an
+// admin signs in with the bot API address and dashboard token.
+const DEFAULT_API_URL = "http://us1.rackyard.cloud:1189";
+
 const COMMAND_CATEGORIES = [
-  ["Plans & Panels", "!announce !update !panel !setplan !comingsoon !setup all !embed !say"],
+  ["Plans and Panels", "!announce !update !panel !setplan !comingsoon !setup all !embed !say"],
   ["Moderation", "!ban !kick !timeout !warn !warnings !purge !lock !unlock !slowmode !nick !massrole !case !staffnote !notes !appeal !tempban !softban"],
   ["Security", "!antinuke !raidmode !panic !automod !filter !captcha !altconfig !scamfilter"],
-  ["Welcome & Roles", "!autorole !rr !rolespanel !temprole !welcomedm !tempvoice"],
-  ["Tickets & Support", "!ticketadd !ticketclaim !ticketclose !transcript !faq !ask"],
-  ["Leveling & Economy", "!rank !leveltop !balance !daily !weekly !work !pay !shop !inventory !baltop"],
-  ["Giveaway & Fun", "!gstart !gend !greroll !poll !confess !suggest !counting !starboard !birthday"],
+  ["Welcome and Roles", "!autorole !rr !rolespanel !temprole !welcomedm !tempvoice"],
+  ["Tickets and Support", "!ticketadd !ticketclaim !ticketclose !transcript !faq !ask"],
+  ["Leveling and Economy", "!rank !leveltop !balance !daily !weekly !work !pay !shop !inventory !baltop"],
+  ["Giveaways and Fun", "!gstart !gend !greroll !poll !confess !suggest !counting !starboard !birthday"],
   ["Utility", "!userinfo !serverinfo !avatar !ping !remind !analytics !social !scheduleannounce !cc !serverbackup !help"],
   ["Music", "!play !skip !queue !nowplaying !volume !loop !shuffle !leave"],
   ["Owner", "!wipeall !testwelcome !backupdb !serverrestore !np"],
 ];
 
 const FEATURES = [
-  ["Moderation", "Ban, kick, timeout, warn, case system, staff notes, appeals, mass role, purge, lock, slowmode."],
-  ["Automod", "Bad words, anti-link, anti-invite, caps aur mention-spam filter, scam protection."],
-  ["Anti-Nuke Security", "Mass channel/role delete aur ban detection, whitelist, raidmode, panic lock, anti-alt."],
-  ["Verification", "Button verify ya captcha verify, unverified restrictions, auto roles."],
-  ["Welcome", "Welcome image, DM, goodbye, boost notifications, join/leave logs."],
-  ["Tickets", "Support, billing, sales, report tickets — claim, transfer, ratings, HTML transcript."],
-  ["Leveling & Economy", "Message XP, rank, level roles, coins, daily/weekly/work, shop, inventory."],
-  ["Giveaways & Events", "Giveaways with reroll, suggestions voting, polls, birthdays, counting, starboard."],
-  ["Plans & Panels", "Minecraft, Free, VPS, Bot plans auto panels — banner, buttons, edit-in-place."],
-  ["Custom Commands", "!cc se apne trigger commands, scheduled announcements, social feed notify."],
-  ["Backup", "Server structure backup aur restore, database backup."],
-  ["Dashboard API", "Bot ka HTTP API — /api/stats aur /api/plans, isi page par live stats."],
+  ["Moderation", "Ban, kick, timeout, warnings, a case system, staff notes, appeals, mass roles, purge, channel locks and slowmode."],
+  ["Automod", "Bad-word filtering, anti-link and anti-invite protection, caps and mention-spam detection, and scam protection."],
+  ["Anti-Nuke Security", "Detection of mass channel and role deletions and mass bans, a trusted whitelist, raid mode, panic lock and anti-alt checks."],
+  ["Verification", "Button or captcha verification with restrictions for unverified members and automatic role assignment."],
+  ["Welcome", "Welcome images and direct messages, goodbye messages, boost notifications and join/leave logging."],
+  ["Tickets", "Support, billing, sales and report tickets with claiming, transfers, ratings and HTML transcripts."],
+  ["Leveling and Economy", "Message XP, ranks, level roles, coins, daily and weekly rewards, work, a shop and inventories."],
+  ["Giveaways and Events", "Giveaways with rerolls, suggestion voting, polls, birthdays, a counting game and a starboard."],
+  ["Plans and Panels", "Minecraft, free, VPS and bot hosting plan panels with banners and buttons, edited in place."],
+  ["Custom Commands", "Create your own trigger commands with !cc, schedule announcements and follow social feeds."],
+  ["Backup and Recovery", "Server structure backup and restore, plus database backups."],
+  ["Live Statistics", "Real community statistics on this page whenever the bot is online."],
 ];
 
 function renderCards() {
@@ -48,67 +52,47 @@ function renderCards() {
   });
 }
 
+// ---- Public live statistics (no token, read-only) -------------------------
 const STAT_FIELDS = {
   statMembers: "members", statChannels: "channels", statRoles: "roles",
   statCommands: "commands", statTickets: "open_tickets", statBoost: "boost_level",
 };
 
-function setOffline(message, isError) {
+async function loadPublicStats() {
   const status = document.getElementById("apiStatus");
-  status.textContent = message;
-  status.className = "status " + (isError ? "error" : "offline");
-  Object.keys(STAT_FIELDS).forEach((id) => {
-    document.getElementById(id).textContent = "—";
-  });
-}
-
-async function connectBot() {
-  const urlInput = document.getElementById("apiUrl");
-  const tokenInput = document.getElementById("apiToken");
-  const base = urlInput.value.trim().replace(/\/+$/, "");
-  if (!base) {
-    setOffline("Pehle bot API URL daalo, jaise http://your-vps-ip:8080", true);
-    return;
-  }
-  localStorage.setItem("petalApiUrl", base);
-  const status = document.getElementById("apiStatus");
-  status.textContent = "Connect ho raha hai...";
-  status.className = "status offline";
   try {
-    const headers = {};
-    if (tokenInput.value.trim()) headers["X-Dashboard-Token"] = tokenInput.value.trim();
-    const res = await fetch(base + "/api/stats", { headers });
+    const res = await fetch(DEFAULT_API_URL + "/api/stats");
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     Object.entries(STAT_FIELDS).forEach(([id, key]) => {
       document.getElementById(id).textContent =
         data[key] === null || data[key] === undefined ? "—" : data[key];
     });
-    status.textContent = "Connected — " + (data.guild || "bot") +
-      (data.online ? " online hai." : " abhi ready nahi hai.");
-    status.className = "status online";
+    status.textContent = data.online
+      ? "The bot is online in " + (data.guild || "our Discord server") + "."
+      : "The bot is starting up. Statistics will appear shortly.";
+    status.className = "status " + (data.online ? "online" : "offline");
   } catch (err) {
-    setOffline("Bot API se connect nahi ho paya (" + err.message +
-      "). Bot chal raha hai aur port open hai, check karo.", true);
+    status.textContent = "Live statistics are currently unavailable.";
+    status.className = "status offline";
   }
 }
 
-document.getElementById("connectBtn").addEventListener("click", connectBot);
-renderCards();
-const saved = localStorage.getItem("petalApiUrl");
-if (saved) {
-  document.getElementById("apiUrl").value = saved;
-  connectBot();
-}
+// ---- Admin view ------------------------------------------------------------
+const publicView = document.getElementById("publicView");
+const adminView = document.getElementById("adminView");
+const loginCard = document.getElementById("loginCard");
+const controlPanel = document.getElementById("controlPanel");
 
-// ---- Control panel -------------------------------------------------------
 function apiBase() {
   return document.getElementById("apiUrl").value.trim().replace(/\/+$/, "");
 }
+function apiToken() {
+  return document.getElementById("apiToken").value.trim();
+}
 function apiHeaders() {
-  const t = document.getElementById("apiToken").value.trim();
   const h = { "Content-Type": "application/json" };
-  if (t) h["X-Dashboard-Token"] = t;
+  if (apiToken()) h["X-Dashboard-Token"] = apiToken();
   return h;
 }
 function controlMsg(text, isError) {
@@ -116,71 +100,109 @@ function controlMsg(text, isError) {
   el.textContent = text;
   el.className = "status " + (isError ? "error" : "online");
 }
+
+document.getElementById("adminBtn").addEventListener("click", () => {
+  const showingAdmin = !adminView.hidden;
+  adminView.hidden = showingAdmin;
+  publicView.hidden = !showingAdmin;
+  document.getElementById("adminBtn").textContent = showingAdmin ? "Admin" : "Home";
+  window.scrollTo(0, 0);
+});
+
+document.getElementById("logoutBtn").addEventListener("click", () => {
+  localStorage.removeItem("petalApiToken");
+  document.getElementById("apiToken").value = "";
+  controlPanel.hidden = true;
+  loginCard.hidden = false;
+  adminView.hidden = true;
+  publicView.hidden = false;
+  document.getElementById("adminBtn").textContent = "Admin";
+  controlMsg("Signed out.");
+  window.scrollTo(0, 0);
+});
+
 async function apiPost(path, body) {
-  const base = apiBase();
-  if (!base) throw new Error("Pehle bot API URL daalo");
-  const res = await fetch(base + path, {
+  const res = await fetch(apiBase() + path, {
     method: "POST", headers: apiHeaders(), body: JSON.stringify(body || {}),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
   return data;
 }
-async function loadConfig() {
-  const base = apiBase();
-  if (!base) return;
+
+function fillConfig(cfg) {
+  document.getElementById("welcomeText").value = cfg.welcome_text || "";
+  document.getElementById("antinukeEnabled").checked = !!cfg.antinuke.enabled;
+  document.getElementById("antinukeLimit").value = cfg.antinuke.limit;
+  document.getElementById("automodEnabled").checked = !!cfg.automod.enabled;
+  document.getElementById("automodLink").checked = !!cfg.automod.antilink;
+  document.getElementById("badwords").value = (cfg.automod.badwords || []).join("\n");
+  document.getElementById("captchaEnabled").checked = !!cfg.captcha;
+  document.getElementById("raidmodeEnabled").checked = !!cfg.raidmode;
+  const sel = document.getElementById("panelChannel");
+  sel.innerHTML = "";
+  (cfg.channels || []).forEach((c) => {
+    const o = document.createElement("option");
+    o.value = c.id; o.textContent = "#" + c.name;
+    sel.appendChild(o);
+  });
+  const editor = document.getElementById("plansEditor");
+  editor.innerHTML = "";
+  (cfg.plans || []).forEach((plan) => {
+    const div = document.createElement("div");
+    div.className = "plan-edit";
+    div.innerHTML = "<strong></strong>" +
+      '<input class="p-title" placeholder="Title">' +
+      '<textarea class="p-desc" rows="5" placeholder="Description"></textarea>' +
+      '<input class="p-price" placeholder="Price">' +
+      '<button type="button">Save Plan</button>';
+    div.querySelector("strong").textContent = plan.channel_key;
+    div.querySelector(".p-title").value = plan.title || "";
+    div.querySelector(".p-desc").value = plan.description || "";
+    div.querySelector(".p-price").value = plan.price || "";
+    div.querySelector("button").addEventListener("click", async () => {
+      try {
+        await apiPost("/api/plans", {
+          key: plan.channel_key,
+          title: div.querySelector(".p-title").value,
+          description: div.querySelector(".p-desc").value,
+          price: div.querySelector(".p-price").value,
+        });
+        controlMsg("Plan " + plan.channel_key + " saved and its panel refreshed.");
+      } catch (err) { controlMsg("Error: " + err.message, true); }
+    });
+    editor.appendChild(div);
+  });
+}
+
+async function connectAdmin() {
+  if (!apiBase()) { controlMsg("Enter the bot API address.", true); return; }
+  if (!apiToken()) { controlMsg("Enter your dashboard token.", true); return; }
+  controlMsg("Connecting...");
   try {
-    const res = await fetch(base + "/api/config", { headers: apiHeaders() });
+    const res = await fetch(apiBase() + "/api/config", { headers: apiHeaders() });
     const cfg = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(cfg.error || ("HTTP " + res.status));
-    document.getElementById("welcomeText").value = cfg.welcome_text || "";
-    document.getElementById("antinukeEnabled").checked = !!cfg.antinuke.enabled;
-    document.getElementById("antinukeLimit").value = cfg.antinuke.limit;
-    document.getElementById("automodEnabled").checked = !!cfg.automod.enabled;
-    document.getElementById("automodLink").checked = !!cfg.automod.antilink;
-    document.getElementById("badwords").value = (cfg.automod.badwords || []).join("\n");
-    document.getElementById("captchaEnabled").checked = !!cfg.captcha;
-    document.getElementById("raidmodeEnabled").checked = !!cfg.raidmode;
-    const sel = document.getElementById("panelChannel");
-    sel.innerHTML = "";
-    (cfg.channels || []).forEach((c) => {
-      const o = document.createElement("option");
-      o.value = c.id; o.textContent = "#" + c.name;
-      sel.appendChild(o);
-    });
-    const editor = document.getElementById("plansEditor");
-    editor.innerHTML = "";
-    (cfg.plans || []).forEach((plan) => {
-      const div = document.createElement("div");
-      div.className = "plan-edit";
-      div.innerHTML = "<strong></strong>" +
-        '<input class="p-title" placeholder="Title">' +
-        '<textarea class="p-desc" rows="5" placeholder="Description"></textarea>' +
-        '<input class="p-price" placeholder="Price">' +
-        "<button>Save Plan</button>";
-      div.querySelector("strong").textContent = plan.channel_key;
-      div.querySelector(".p-title").value = plan.title || "";
-      div.querySelector(".p-desc").value = plan.description || "";
-      div.querySelector(".p-price").value = plan.price || "";
-      div.querySelector("button").addEventListener("click", async () => {
-        try {
-          await apiPost("/api/plans", {
-            key: plan.channel_key,
-            title: div.querySelector(".p-title").value,
-            description: div.querySelector(".p-desc").value,
-            price: div.querySelector(".p-price").value,
-          });
-          controlMsg("Plan " + plan.channel_key + " save ho gaya, panel refresh ho gaya.");
-        } catch (err) { controlMsg("Error: " + err.message, true); }
-      });
-      editor.appendChild(div);
-    });
-    controlMsg("Config load ho gaya — " + (cfg.guild || "guild") +
-      (cfg.write_enabled ? "" : " (bot me DASHBOARD_TOKEN set nahi, save band hai)"));
+    if (!cfg.write_enabled) {
+      throw new Error("DASHBOARD_TOKEN is not set in the bot .env file, so saving is disabled.");
+    }
+    localStorage.setItem("petalApiUrl", apiBase());
+    localStorage.setItem("petalApiToken", apiToken());
+    fillConfig(cfg);
+    loginCard.hidden = true;
+    controlPanel.hidden = false;
+    controlMsg("Connected to " + (cfg.guild || "the bot") + ".");
   } catch (err) {
-    controlMsg("Config load nahi hua: " + err.message, true);
+    controlPanel.hidden = true;
+    loginCard.hidden = false;
+    controlMsg("Could not connect: " + err.message, true);
   }
 }
+document.getElementById("connectBtn").addEventListener("click", connectAdmin);
+document.getElementById("apiToken").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") connectAdmin();
+});
+
 const CONTROL_ACTIONS = {
   welcome: () => apiPost("/api/config/welcome",
     { text: document.getElementById("welcomeText").value }),
@@ -210,14 +232,17 @@ document.querySelectorAll("[data-action]").forEach((btn) => {
   btn.addEventListener("click", async () => {
     try {
       await CONTROL_ACTIONS[btn.dataset.action]();
-      controlMsg(btn.textContent + " — ho gaya.");
+      controlMsg(btn.textContent + " — done.");
     } catch (err) { controlMsg("Error: " + err.message, true); }
   });
 });
-document.getElementById("connectBtn").addEventListener("click", () => {
-  localStorage.setItem("petalApiToken", document.getElementById("apiToken").value.trim());
-  setTimeout(loadConfig, 300);
-});
+
+// Restore a saved admin session into the (hidden) login form only. The public
+// view never shows the token or any control.
+const savedUrl = localStorage.getItem("petalApiUrl");
+if (savedUrl) document.getElementById("apiUrl").value = savedUrl;
 const savedToken = localStorage.getItem("petalApiToken");
 if (savedToken) document.getElementById("apiToken").value = savedToken;
-if (apiBase()) setTimeout(loadConfig, 500);
+
+renderCards();
+loadPublicStats();

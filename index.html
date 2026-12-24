@@ -3,40 +3,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Petalnodes Bot Dashboard</title>
+<title>Petalnodes Bot</title>
+<meta name="description" content="Petalnodes Discord bot — moderation, anti-nuke security, tickets, leveling, economy and hosting plans for your community.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="brand"><span class="petal"></span> Petalnodes <span class="brand-sub">Bot Dashboard</span></div>
+  <div class="brand"><span class="petal"></span> Petalnodes <span class="brand-sub">Bot</span></div>
   <nav>
     <a href="#overview">Overview</a>
     <a href="#plans">Plans</a>
     <a href="#commands">Commands</a>
     <a href="#features">Features</a>
     <a href="#setup">Setup</a>
+    <button id="adminBtn" class="admin-link" type="button">Admin</button>
   </nav>
 </header>
 
-<main>
+<main id="publicView">
   <section id="overview" class="hero">
-    <h1>Petalnodes Discord Bot</h1>
-    <p class="lead">Premium Minecraft hosting ka all-in-one Discord bot — moderation, anti-nuke,
-    tickets, leveling, economy, music aur plans, sab <code>!</code> prefix commands ke saath.</p>
-
-    <div class="card connect">
-      <h2>Live bot se connect karo</h2>
-      <p>Bot VPS par chal raha ho to uska API URL yahan daalo (bot me <code>BOT_API_PORT</code>,
-      default 8080). Token set kiya hai to wo bhi daalo. API na mile to offline state dikhega —
-      koi fake number nahi.</p>
-      <div class="connect-row">
-        <input id="apiUrl" type="url" placeholder="http://your-vps-ip:8080">
-        <input id="apiToken" type="password" placeholder="Dashboard token (optional)">
-        <button id="connectBtn">Connect</button>
-      </div>
-      <p id="apiStatus" class="status offline">Bot API connected nahi hai — offline state.</p>
-    </div>
-
+    <h1>The all-in-one Discord bot for Petalnodes</h1>
+    <p class="lead">Moderation, anti-nuke security, tickets, leveling, economy, music and
+    hosting plan panels — everything your community needs, with simple <code>!</code> prefix commands.</p>
+    <p id="apiStatus" class="status offline">Live statistics are currently unavailable.</p>
     <div class="stats" id="statsGrid">
       <div class="stat"><span class="stat-value" id="statMembers">—</span><span class="stat-label">Members</span></div>
       <div class="stat"><span class="stat-value" id="statChannels">—</span><span class="stat-label">Channels</span></div>
@@ -48,9 +37,9 @@
   </section>
 
   <section id="plans">
-    <h2>Plans</h2>
-    <p class="section-sub">Saare plans aur latest prices <a href="https://petalnodes.cloud">petalnodes.cloud</a> par.
-    Discord me plan edit: <code>!setplan mc-plans Title | description | price</code></p>
+    <h2>Hosting Plans</h2>
+    <p class="section-sub">Order and check the latest prices at
+    <a href="https://petalnodes.cloud">petalnodes.cloud</a>.</p>
 
     <h3>Minecraft Plans</h3>
     <div class="plan-grid">
@@ -60,8 +49,20 @@
       <div class="plan"><h4>Blossom</h4><p class="ram">12 GB RAM</p><p class="price">Rs 239<span>/month</span></p></div>
       <div class="plan"><h4>Sakura</h4><p class="ram">24 GB RAM</p><p class="price">Rs 449<span>/month</span></p></div>
     </div>
-    <p class="note">Java &amp; Bedrock, plugins/mods/modpacks, panel + file access, backups, DDoS protection.
-    Free plan invite rewards se: 6 invites = 5 GB se 30 invites = 25 GB tak.</p>
+    <p class="note">Java and Bedrock servers, plugins, mods and modpacks, panel and file access,
+    backups and DDoS protection included with every plan.</p>
+
+    <h3>Free Minecraft Plan</h3>
+    <div class="plan-grid">
+      <div class="plan"><h4>6 invites</h4><p class="ram">5 GB RAM</p><p class="price">Free</p></div>
+      <div class="plan"><h4>8 invites</h4><p class="ram">8 GB RAM</p><p class="price">Free</p></div>
+      <div class="plan"><h4>12 invites</h4><p class="ram">11 GB RAM</p><p class="price">Free</p></div>
+      <div class="plan featured"><h4>16 invites</h4><p class="ram">15 GB RAM</p><p class="price">Free</p></div>
+      <div class="plan"><h4>20 invites</h4><p class="ram">19 GB RAM</p><p class="price">Free</p></div>
+      <div class="plan"><h4>30 invites</h4><p class="ram">25 GB RAM</p><p class="price">Free</p></div>
+    </div>
+    <p class="note">Earn a free Minecraft server through invite rewards. Fake or alternate-account
+    invites do not count. Claim your reward by opening a support ticket in our Discord server.</p>
 
     <h3>VPS Plans</h3>
     <div class="plan-grid">
@@ -70,7 +71,7 @@
       <div class="plan featured"><h4>Canopy</h4><p class="ram">16 GB RAM</p><p class="price">Rs 999<span>/month</span></p></div>
       <div class="plan"><h4>Evergrove</h4><p class="ram">32 GB RAM</p><p class="price">Rs 1,799<span>/month</span></p></div>
     </div>
-    <p class="note">Intel Platinum, full root access, DDoS protection, instant setup.</p>
+    <p class="note">Intel Platinum performance, full root access, DDoS protection and instant setup.</p>
 
     <h3>Bot Hosting Plans</h3>
     <div class="plan-grid">
@@ -79,101 +80,115 @@
       <div class="plan featured"><h4>Garden</h4><p class="ram">2 GB RAM</p><p class="price">Rs 149<span>/month</span></p></div>
       <div class="plan"><h4>Forest</h4><p class="ram">4 GB RAM</p><p class="price">Rs 279<span>/month</span></p></div>
     </div>
-    <p class="note">24/7 uptime, Node.js / Python / Java, panel + file access, auto restart.</p>
+    <p class="note">24/7 uptime for Node.js, Python and Java bots, with panel and file access
+    and automatic restart on crash.</p>
   </section>
 
   <section id="commands">
     <h2>Commands</h2>
-    <p class="section-sub">Saare commands <code>!</code> prefix se. Poori list Discord me <code>!help</code>.</p>
+    <p class="section-sub">Every command uses the <code>!</code> prefix. Type <code>!help</code>
+    in Discord for the full list.</p>
     <div class="cmd-grid" id="cmdGrid"></div>
   </section>
 
   <section id="features">
-    <h2>Features / Systems</h2>
+    <h2>Features</h2>
     <div class="feature-grid" id="featureGrid"></div>
   </section>
 
+  <section id="setup">
+    <h2>Getting Started</h2>
+    <ol class="steps">
+      <li>Join the Petalnodes Discord server and complete verification.</li>
+      <li>Browse the plan channels to compare Minecraft, VPS and bot hosting plans.</li>
+      <li>Order at <a href="https://petalnodes.cloud">petalnodes.cloud</a>, or open a ticket
+      in Discord if you need help choosing a plan.</li>
+      <li>Use <code>!help</code> to explore everything the bot can do.</li>
+    </ol>
+  </section>
+</main>
 
-  <section id="control">
-    <h2>Control Panel</h2>
-    <p class="section-sub">Bot API connect karne ke baad yahan se sab control hoga — welcome message,
-    anti-nuke, automod, plans, announcement, sab. Token bot ki <code>.env</code> me
-    <code>DASHBOARD_TOKEN</code> set karna zaroori hai, warna save nahi hoga.</p>
-    <p id="controlStatus" class="status offline">Pehle upar bot API connect karo.</p>
+<main id="adminView" hidden>
+  <section class="hero">
+    <div class="admin-head">
+      <h1>Admin Control Panel</h1>
+      <button id="logoutBtn" class="admin-link" type="button">Log out</button>
+    </div>
+    <p id="controlStatus" class="status offline">Sign in to manage the bot.</p>
 
-    <div class="control-grid">
-      <div class="control-card">
-        <h4>Welcome Message</h4>
-        <textarea id="welcomeText" rows="3" placeholder="Welcome panel ka text"></textarea>
-        <button data-action="welcome">Save Welcome</button>
-      </div>
-
-      <div class="control-card">
-        <h4>Anti-Nuke</h4>
-        <label><input type="checkbox" id="antinukeEnabled"> Enabled</label>
-        <label>Limit <input type="number" id="antinukeLimit" min="2" max="20"></label>
-        <button data-action="antinuke">Save Anti-Nuke</button>
-      </div>
-
-      <div class="control-card">
-        <h4>Automod</h4>
-        <label><input type="checkbox" id="automodEnabled"> Bad-word filter</label>
-        <label><input type="checkbox" id="automodLink"> Anti-link / anti-invite</label>
-        <textarea id="badwords" rows="3" placeholder="Bad words, ek line me ek"></textarea>
-        <button data-action="automod">Save Automod</button>
-      </div>
-
-      <div class="control-card">
-        <h4>Verification &amp; Raid</h4>
-        <label><input type="checkbox" id="captchaEnabled"> Captcha verify</label>
-        <label><input type="checkbox" id="raidmodeEnabled"> Raid mode</label>
-        <button data-action="captcha">Save Captcha</button>
-        <button data-action="raidmode">Save Raid Mode</button>
-      </div>
-
-      <div class="control-card wide">
-        <h4>Plans Editor</h4>
-        <div id="plansEditor"></div>
-      </div>
-
-      <div class="control-card">
-        <h4>Announcement / Update</h4>
-        <select id="announceChannel">
-          <option value="announcements">announcements</option>
-          <option value="updates">updates</option>
-        </select>
-        <input id="announceTitle" placeholder="Title">
-        <textarea id="announceMessage" rows="4" placeholder="Message"></textarea>
-        <button data-action="announce">Send</button>
-      </div>
-
-      <div class="control-card">
-        <h4>Panel Editor</h4>
-        <select id="panelChannel"></select>
-        <input id="panelTitle" placeholder="Panel title">
-        <textarea id="panelDesc" rows="4" placeholder="Panel description"></textarea>
-        <button data-action="panel">Save Panel</button>
-      </div>
-
-      <div class="control-card">
-        <h4>Setup</h4>
-        <p>Saare panels aur plans refresh karo (wahi message edit hoga).</p>
-        <button data-action="setup">Setup All</button>
+    <div class="card" id="loginCard">
+      <h2>Admin Sign In</h2>
+      <p>Enter the bot API address and your dashboard token. The control panel only
+      appears after a successful connection.</p>
+      <div class="connect-row">
+        <input id="apiUrl" type="url" value="http://us1.rackyard.cloud:1189" aria-label="Bot API URL">
+        <input id="apiToken" type="password" placeholder="Dashboard token" aria-label="Dashboard token">
+        <button id="connectBtn" type="button">Connect</button>
       </div>
     </div>
-  </section>
 
-  <section id="setup">
-    <h2>Setup Guide</h2>
-    <ol class="steps">
-      <li>VPS par bot files unzip karo, <code>pip install -r requirements.txt</code> chalao.</li>
-      <li><code>.env.example</code> ko <code>.env</code> banao — <code>DISCORD_TOKEN</code> aur role IDs bharo.
-      Dashboard ke liye optional: <code>BOT_API_PORT=8080</code> aur <code>DASHBOARD_TOKEN</code> set karo.</li>
-      <li>Discord Developer Portal me Server Members + Message Content intent ON karo.</li>
-      <li><code>python bot.py</code> chalao, bot online ho to Discord me <code>!setup all</code> —
-      saare panels aur plans auto post ho jayenge, message edit hota hai delete nahi.</li>
-      <li>Is dashboard me upar bot API URL daalo — live stats dikhne lagenge.</li>
-    </ol>
+    <div id="controlPanel" hidden>
+      <div class="control-grid">
+        <div class="control-card">
+          <h4>Welcome Message</h4>
+          <textarea id="welcomeText" rows="3" placeholder="Welcome panel text"></textarea>
+          <button data-action="welcome" type="button">Save Welcome</button>
+        </div>
+
+        <div class="control-card">
+          <h4>Anti-Nuke</h4>
+          <label><input type="checkbox" id="antinukeEnabled"> Enabled</label>
+          <label>Limit <input type="number" id="antinukeLimit" min="2" max="20"></label>
+          <button data-action="antinuke" type="button">Save Anti-Nuke</button>
+        </div>
+
+        <div class="control-card">
+          <h4>Automod</h4>
+          <label><input type="checkbox" id="automodEnabled"> Bad-word filter</label>
+          <label><input type="checkbox" id="automodLink"> Anti-link / anti-invite</label>
+          <textarea id="badwords" rows="3" placeholder="One bad word per line"></textarea>
+          <button data-action="automod" type="button">Save Automod</button>
+        </div>
+
+        <div class="control-card">
+          <h4>Verification and Raid Mode</h4>
+          <label><input type="checkbox" id="captchaEnabled"> Captcha verification</label>
+          <label><input type="checkbox" id="raidmodeEnabled"> Raid mode</label>
+          <button data-action="captcha" type="button">Save Captcha</button>
+          <button data-action="raidmode" type="button">Save Raid Mode</button>
+        </div>
+
+        <div class="control-card wide">
+          <h4>Plans Editor</h4>
+          <div id="plansEditor"></div>
+        </div>
+
+        <div class="control-card">
+          <h4>Announcement / Update</h4>
+          <select id="announceChannel">
+            <option value="announcements">announcements</option>
+            <option value="updates">updates</option>
+          </select>
+          <input id="announceTitle" placeholder="Title">
+          <textarea id="announceMessage" rows="4" placeholder="Message"></textarea>
+          <button data-action="announce" type="button">Send</button>
+        </div>
+
+        <div class="control-card">
+          <h4>Panel Editor</h4>
+          <select id="panelChannel"></select>
+          <input id="panelTitle" placeholder="Panel title">
+          <textarea id="panelDesc" rows="4" placeholder="Panel description"></textarea>
+          <button data-action="panel" type="button">Save Panel</button>
+        </div>
+
+        <div class="control-card">
+          <h4>Setup</h4>
+          <p>Refresh every panel and plan. Existing messages are edited in place, never deleted.</p>
+          <button data-action="setup" type="button">Setup All</button>
+        </div>
+      </div>
+    </div>
   </section>
 </main>
 

@@ -111,3 +111,22 @@ footer {
   background: var(--sakura); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .plan-edit { border-top: 1px solid var(--line); padding: 14px 0; display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 640px) { .control-card.wide { grid-column: span 1; } }
+
+/* Admin access */
+.admin-link {
+  margin-left: 22px; padding: 7px 16px; border: 1px solid var(--sakura);
+  border-radius: 999px; background: transparent; color: var(--sakura);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.admin-link:hover { background: var(--sakura); color: #fff; }
+.admin-head {
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 12px;
+}
+.admin-head .admin-link { margin-left: 0; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  nav a { margin-left: 0; margin-right: 14px; }
+  .admin-link { margin-left: auto; }
+}
