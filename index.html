@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Petalnodes Bot — Discord Bot Control Center</title>
 <meta name="description" content="Meet the Petalnodes Discord bot — moderation, anti-nuke security, automod, tickets, leveling, economy, giveaways and 200+ commands with a no-prefix system.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z' fill='%23F4A6C1'/%3E%3Cpath d='M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z' fill='%23F4A6C1' opacity='.75'/%3E%3Cpath d='M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z' fill='%23F4A6C1' opacity='.55'/%3E%3Cpath d='M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z' fill='%23F4A6C1' opacity='.9'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23FFF8FA'/%3E%3C/svg%3E">
@@ -25,8 +25,11 @@
         <span class="brand-name">Petalnodes</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#features">Features</a>
-        <a href="#commands">Commands</a>
+        <a href="#top" data-nav-route="top">Home</a>
+        <a href="#commands-page" data-nav-route="commands-page">Commands</a>
+        <a href="#tools" data-nav-route="tools">Tools</a>
+        <a href="#status" data-nav-route="status">Status</a>
+        <a href="#docs" data-nav-route="docs">Docs</a>
       </nav>
       <div class="nav-actions">
         <a id="navServers" class="btn btn-ghost" href="#servers" hidden>My Servers</a>
@@ -36,6 +39,9 @@
           <button id="navLogout" class="btn btn-ghost btn-sm" type="button">Log out</button>
         </span>
         <a id="navLogin" class="btn btn-primary" href="/api/auth/login">Login with Discord</a>
+        <button id="menuBtnPublic" class="btn btn-ghost btn-icon" type="button" aria-label="Open menu" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
         <a class="btn btn-ghost nav-discord" href="https://discord.gg/GS3wuc4HGk" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5Z"/></svg>
           Discord
@@ -61,6 +67,7 @@
       </svg>
 
       <div class="hero-inner">
+        <p class="status-pill" id="heroStatusPill"><span class="status-dot status-dot--wait" aria-hidden="true"></span><span id="heroStatusText">Checking bot status</span></p>
         <p class="eyebrow">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
           The Petalnodes Discord Bot
@@ -77,6 +84,30 @@
           </a>
           <a class="btn btn-ghost btn-lg" href="/api/auth/login">Login with Discord</a>
           <a class="btn btn-ghost btn-lg" href="#features">Explore features</a>
+        </div>
+
+        <div class="live-console" id="liveConsole" aria-label="Live bot console">
+          <div class="lc-head">
+            <span class="lc-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="lc-title">petalnodes — live console</span>
+            <span class="lc-clock" id="consoleClock">--:--:--</span>
+          </div>
+          <div class="lc-body">
+            <div class="lc-metric">
+              <span class="lc-label">Gateway latency</span>
+              <span class="lc-value" id="consoleLatency">—</span>
+              <canvas id="latencySpark" class="lc-spark" width="260" height="44" aria-hidden="true"></canvas>
+            </div>
+            <div class="lc-metric lc-metric--wide">
+              <span class="lc-label">Recent commands</span>
+              <div class="lc-ticker" id="cmdTicker"><span class="lc-muted">Waiting for live data…</span></div>
+            </div>
+            <div class="lc-metric">
+              <span class="lc-label">Uptime</span>
+              <span class="lc-value" id="consoleUptime">—</span>
+              <span class="lc-sub" id="consoleGuild"></span>
+            </div>
+          </div>
         </div>
 
         <div id="publicStats" class="stats-row" aria-label="Live community statistics">
@@ -197,8 +228,73 @@
         <article class="cmd-card"><h4>Giveaways &amp; Fun</h4><p><code>!gstart</code> <code>!greroll</code> <code>!poll</code> <code>!suggest</code> <code>!counting</code> <code>!birthday</code></p></article>
         <article class="cmd-card"><h4>Music</h4><p><code>!play</code> <code>!skip</code> <code>!queue</code> <code>!nowplaying</code> <code>!volume</code> <code>!loop</code></p></article>
       </div>
+      <p class="section-cta"><a class="btn btn-primary btn-lg" href="#commands-page">Browse all commands
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+    </section>
+
+    <!-- How it works -->
+    <section id="how" class="section">
+      <div class="section-head">
+        <p class="eyebrow">Get Started</p>
+        <h2>Running in three steps</h2>
+      </div>
+      <ol class="steps-grid">
+        <li class="step-card"><span class="step-num">1</span><h4>Add the bot</h4>
+          <p>Invite Petalnodes to your server with one click. No setup wizard, no config files.</p>
+          <a class="step-link" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord</a></li>
+        <li class="step-card"><span class="step-num">2</span><h4>Login &amp; pick your server</h4>
+          <p>Sign in with Discord and choose a server you manage. Channels are auto-detected by name.</p>
+          <a class="step-link" href="#servers">Open my servers</a></li>
+        <li class="step-card"><span class="step-num">3</span><h4>Turn systems on</h4>
+          <p>Flip on anti-nuke, automod, tickets and leveling from the console — changes apply instantly.</p>
+          <a class="step-link" href="#control">Open the console</a></li>
+      </ol>
+    </section>
+
+    <!-- Access model -->
+    <section id="access" class="section">
+      <div class="section-head">
+        <p class="eyebrow">Access Model</p>
+        <h2>Who can do what</h2>
+        <p class="section-sub">Three clear levels. Nobody gets more access than they need.</p>
+      </div>
+      <div class="access-grid">
+        <article class="access-card">
+          <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span>
+          <h4>Members</h4>
+          <p>Verify once with Discord, then use commands, tickets, leveling and economy like normal. No dashboard account needed.</p>
+          <span class="access-tag">Verify in-server</span>
+        </article>
+        <article class="access-card access-card--mid">
+          <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <h4>Server admins</h4>
+          <p>Anyone with Administrator or Manage Server can log in, pick their server and configure channels and features.</p>
+          <span class="access-tag">Discord OAuth login</span>
+        </article>
+        <article class="access-card">
+          <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6"/></svg></span>
+          <h4>Bot owner</h4>
+          <p>The full control console — every module, panic mode, backups and premium — behind a private dashboard token.</p>
+          <span class="access-tag">Token console</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="section">
+      <div class="final-cta">
+        <h2>Give your server a calmer way to run itself</h2>
+        <p>Security, support and community systems in one premium console. Free to add, ready in minutes.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord</a>
+          <a class="btn btn-ghost btn-lg" href="#docs">Read the docs</a>
+        </div>
+      </div>
     </section>
   </main>
+
+  <!-- Public sub-pages: commands / tools / status / docs (JS rendered) -->
+  <main id="publicPage" class="public-page" hidden></main>
 
   <!-- Footer -->
   <footer class="site-footer">
@@ -220,9 +316,13 @@
 
         <nav class="footer-col" aria-label="Product">
           <h4>Product</h4>
-            <a href="#features">Features</a>
-          <a href="#commands">Commands</a>
-          <a href="https://petalnodes.cloud" target="_blank" rel="noopener">Website</a>
+          <a href="#features">Features</a>
+          <a href="#commands-page">Commands</a>
+          <a href="#tools">Tools</a>
+          <a href="#status">Status</a>
+          <a href="#docs">Docs</a>
+          <a href="#servers">My Servers</a>
+          <a href="#control">Console</a>
         </nav>
         <nav class="footer-col" aria-label="Panels">
           <h4>Panels</h4>
@@ -235,6 +335,12 @@
           <a href="https://discord.gg/GS3wuc4HGk" target="_blank" rel="noopener">Discord</a>
           <a href="https://petalnodes.cloud" target="_blank" rel="noopener">petalnodes.cloud</a>
           <a href="https://status.petalnodes.cloud" target="_blank" rel="noopener">Service status</a>
+        </nav>
+        <nav class="footer-col" aria-label="Legal">
+          <h4>Legal</h4>
+          <a href="#docs">Terms of use</a>
+          <a href="#docs">Privacy</a>
+          <a href="#docs">Data &amp; backups</a>
         </nav>
 
         <!-- Doodle characters -->
@@ -279,6 +385,45 @@
       </div>
     </div>
   </footer>
+
+  <!-- Full-screen menu sheet -->
+  <div id="menuSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="sheet-head">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 3c3.5 4.2 3.5 9.3 0 13-3.5-3.7-3.5-8.8 0-13Z" fill="#F4A6C1"/><path d="M29 16c-4.2 3.5-9.3 3.5-13 0 3.7-3.5 8.8-3.5 13 0Z" fill="#F4A6C1" opacity=".72"/><path d="M16 29c-3.5-4.2-3.5-9.3 0-13 3.5 3.7 3.5 8.8 0 13Z" fill="#F4A6C1" opacity=".5"/><path d="M3 16c4.2-3.5 9.3-3.5 13 0-3.7 3.5-8.8 3.5-13 0Z" fill="#F4A6C1" opacity=".88"/><circle cx="16" cy="16" r="2.6" fill="#FFF8FA"/></svg></span><span class="brand-name">Petalnodes</span></span>
+      <button id="menuSheetClose" class="btn btn-ghost btn-icon" type="button" aria-label="Close menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="sheet-group">Product</p>
+      <a class="sheet-link" href="#top">Home</a>
+      <a class="sheet-link" href="#features">Features</a>
+      <a class="sheet-link" href="#commands-page">Commands</a>
+      <a class="sheet-link" href="#servers">My Servers</a>
+      <a class="sheet-link" href="#control">Owner Console</a>
+      <p class="sheet-group">Tools</p>
+      <a class="sheet-link" href="#tools">Discord Tools</a>
+      <a class="sheet-link" href="#status">Bot Status</a>
+      <a class="sheet-link" href="#docs">Documentation</a>
+      <a class="sheet-link" href="https://discord.gg/GS3wuc4HGk" target="_blank" rel="noopener">Support Discord</a>
+      <p class="sheet-group">Legal</p>
+      <a class="sheet-link" href="#docs">Terms of use</a>
+      <a class="sheet-link" href="#docs">Privacy</a>
+      <a class="sheet-link" href="https://petalnodes.cloud" target="_blank" rel="noopener">petalnodes.cloud</a>
+      <div class="sheet-foot">
+        <a class="btn btn-primary btn-block btn-lg" href="/api/auth/login">Login with Discord</a>
+        <a class="btn btn-ghost btn-block btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile bottom navigation -->
+  <nav id="mobileNav" class="bottom-nav" aria-label="Mobile">
+    <a href="#top" data-nav-route="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/></svg><span>Home</span></a>
+    <a href="#commands-page" data-nav-route="commands-page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 6l5 5-5 5M12 17h7"/></svg><span>Commands</span></a>
+    <a href="#status" data-nav-route="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12L16 12h5"/></svg><span>Status</span></a>
+    <button type="button" id="mobileMenuBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+  </nav>
 </div>
 
 <!-- ==================== PUBLIC DASHBOARD (servers / verify) ==================== -->
@@ -352,8 +497,13 @@
       <span class="brand-name">Petalnodes</span>
       <span class="badge badge-pink">Admin</span>
     </a>
+    <button id="serverSwitcher" class="server-switcher" type="button" aria-label="Switch server">
+      <span class="server-switcher-icon" id="serverSwitcherIcon" aria-hidden="true">P</span>
+      <span class="server-switcher-text"><strong id="serverSwitcherName">Petalnodes</strong><small>Owner console</small></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4M8 15l4 4 4-4"/></svg>
+    </button>
     <p class="sidebar-label">Control center</p>
-    <ul id="sideNav" class="side-nav"><!-- JS renders module links here --></ul>
+    <div id="sideNav" class="side-nav"><!-- JS renders grouped module links here --></div>
     <div class="sidebar-foot">
       <a class="side-link" href="https://petalnodes.cloud" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
@@ -386,7 +536,22 @@
     <main id="pageContent" class="page-content"><!-- JS renders the active module here --></main>
   </div>
 
-  <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+  <nav id="consoleBottomNav" class="bottom-nav bottom-nav--console" aria-label="Console">
+    <button type="button" data-console-nav="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>Overview</span></button>
+    <button type="button" id="consoleModulesBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Modules</span></button>
+    <button type="button" id="consoleSearchBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span></button>
+    <button type="button" data-console-nav="analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12L16 12h5"/></svg><span>Status</span></button>
+  </nav>
+
+  <div id="modulesSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="All modules">
+    <div class="sheet-head">
+      <strong class="sheet-title">Modules</strong>
+      <button id="modulesSheetClose" class="btn btn-ghost btn-icon" type="button" aria-label="Close modules">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="modulesSheetBody"><!-- JS renders grouped modules here --></div>
+  </div>
 
   <div id="palette" class="palette" hidden>
     <div class="palette-card" role="dialog" aria-modal="true" aria-label="Command palette">
@@ -397,6 +562,22 @@
       </div>
       <ul id="paletteList" class="palette-list"><!-- JS renders results here --></ul>
     </div>
+  </div>
+</div>
+
+<div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+
+<!-- Shared dialog: module details + confirmations -->
+<div id="pnDialog" class="pn-dialog" hidden>
+  <div class="pn-dialog-card" role="dialog" aria-modal="true" aria-labelledby="pnDialogTitle">
+    <div class="pn-dialog-head">
+      <h3 id="pnDialogTitle"></h3>
+      <button id="pnDialogClose" class="btn btn-ghost btn-icon" type="button" aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="pnDialogBody" class="pn-dialog-body"></div>
+    <div id="pnDialogFoot" class="pn-dialog-foot"></div>
   </div>
 </div>
 

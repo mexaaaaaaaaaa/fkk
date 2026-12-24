@@ -134,6 +134,64 @@
       '"><input type="checkbox" ' + attrs + (checked ? " checked" : "") +
       '><span class="slider"></span></label>';
   }
+  var ICON_PATHS = {
+    overview: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+    bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="14" r="1.2"/><circle cx="15" cy="14" r="1.2"/>',
+    commands: '<path d="M5 6l5 5-5 5M12 17h7"/>',
+    features: '<path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2.2"/><circle cx="10" cy="16" r="2.2"/>',
+    tickets: '<path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2.5 2.5 0 0 0 0-5V8Z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
+    welcome: '<path d="M4 11a8 8 0 0 1 16 0"/><path d="M4 11v3a2 2 0 0 0 2 2h1v-7H6a2 2 0 0 0-2 2ZM20 11v3a2 2 0 0 1-2 2h-1v-7h1a2 2 0 0 1 2 2Z"/><path d="M17 16v1a3 3 0 0 1-3 3h-2"/>',
+    embeds: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M8 5v14"/>',
+    moderation: '<path d="m14 5 5 5L8.5 20.5a2.1 2.1 0 0 1-3-3L14 5Z"/><path d="m12 7 5 5"/>',
+    security: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/>',
+    automod: '<circle cx="12" cy="12" r="9"/><path d="M5.5 5.5l13 13"/>',
+    roles: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.5a3.5 3.5 0 0 1 0 6M18.5 14.8c1.7.8 2.5 2.4 2.5 5.2"/>',
+    leveling: '<path d="M12 4l2.3 4.7 5.2.8-3.8 3.6.9 5.2L12 15.9l-4.6 2.4.9-5.2L4.5 9.5l5.2-.8L12 4Z"/>',
+    giveaways: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8s-4 0-4-2.5S12 3 12 8ZM12 8s4 0 4-2.5S12 3 12 8Z"/>',
+    suggestions: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1 2.1h-5c0-.9-.3-1.6-1-2.1A6 6 0 0 1 12 3Z"/>',
+    logs: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M15 3v4h4M9 12h6M9 16h6"/>',
+    analytics: '<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>',
+    economy: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.7"/>',
+    automations: '<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/>',
+    backups: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/><path d="M12 7v6M9.5 10.5 12 13l2.5-2.5"/>',
+    ai: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3"/>',
+    settings: '<circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/>',
+    panic: '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4M12 17.2v.3"/>',
+    antibetray: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/>',
+    imageblock: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 19 5-5 3 3 3-3 3 3"/><path d="M4 4l16 16"/>',
+    warden: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+    containers: '<path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
+    voicehubs: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    serverlog: '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="1.4"/>',
+    premium: '<path d="M5 20h14M6 20 4 8l5.5 4L12 5l2.5 7L20 8l-2 12H6Z"/>',
+    check: '<path d="m4.5 12.5 5 5 10-11"/>',
+    plug: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v5"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    hash: '<path d="M9 4 7 20M17 4l-2 16M4 9h17M3 15h17"/>',
+    key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16 7l3 3M13.5 9.5l2.5 2.5"/>'
+  };
+  function icon(name, cls) {
+    return '<svg class="' + (cls || "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      (ICON_PATHS[name] || ICON_PATHS.overview) + "</svg>";
+  }
+  function copyText(text, doneMsg) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); toast(doneMsg || "Copied."); }
+      catch (e) { toast("Copy failed — select the text manually.", true); }
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(doneMsg || "Copied."); }, fallback);
+    } else fallback();
+  }
+
   // Generic table from row objects. cols: [{key,label,format?}] or inferred.
   function tableHTML(rows, cols) {
     if (!rows.length) return "";
@@ -182,7 +240,11 @@
     user: null,          // Discord user from /api/auth/me (public dashboard)
     guilds: null,        // manageable servers from /api/guilds
     currentGuild: null,  // server open in the setup form
-    guildConfig: null
+    guildConfig: null,
+    stats: null,         // last /api/stats payload (public)
+    statsOk: false,
+    latencyHistory: [],  // real latency samples from /api/stats polls
+    publicCommands: null // cached command list for #commands-page
   };
 
   // Bot invite link. Static page, so the bot application client id is
@@ -276,52 +338,250 @@
     ["Owner", "!wipeall !testwelcome !backupdb !serverrestore !np"]
   ];
 
+  var FEATURE_ICONS = ["moderation", "automod", "security", "check", "welcome", "tickets",
+    "leveling", "giveaways", "commands", "automations", "backups", "analytics"];
+  var FEATURE_DETAILS = [
+    ["Ban, kick, timeout and warn with a full case history", "Staff notes and appeals built in", "Purge, channel locks, slowmode and mass roles"],
+    ["Bad-word, link and invite filtering", "Caps and mention-spam detection", "Scam-link protection that updates with the bot"],
+    ["Mass channel/role/ban detection with instant response", "Trusted whitelist so staff are never flagged", "Raid mode, panic lock and anti-alt checks"],
+    ["Button or captcha verification", "Unverified members stay restricted", "Verified members are backed up for restore"],
+    ["Welcome images and DMs", "Goodbye and boost messages", "Join/leave logging to your log channel"],
+    ["Support, billing, sales and report panels", "Claiming, transfers and ratings", "Full HTML transcripts you can share by link"],
+    ["Message XP, ranks and level roles", "Coins with daily/weekly rewards and work", "Shop, inventories and leaderboards"],
+    ["Giveaways with rerolls", "Polls, suggestions and birthdays", "Counting game and starboard"],
+    ["Trusted users skip the ! prefix entirely", "Timed or lifetime grants with !np add", "The owner always has NP"],
+    ["Your own trigger commands with !cc", "Scheduled announcements", "Social feed posting"],
+    ["Server structure backup and restore", "Database backups from Discord", "Verified-member restore to a new server"],
+    ["Real numbers from the bot, never invented", "Latency, uptime and command activity", "Honest unavailable state when the bot is offline"]
+  ];
   function renderPublicStatic() {
     var feats = $("featuresGrid");
-    if (feats) feats.innerHTML = STATIC_FEATURES.map(function (f) {
-      return '<div class="card"><h3>' + esc(f[0]) + '</h3><p class="pn-muted">' + esc(f[1]) + "</p></div>";
-    }).join("");
+    if (feats) {
+      feats.innerHTML = STATIC_FEATURES.map(function (f, i) {
+        return '<button type="button" class="module-card" data-feature-card="' + i + '">' +
+          '<span class="feature-icon">' + icon(FEATURE_ICONS[i] || "overview") + "</span>" +
+          "<h4>" + esc(f[0]) + "</h4><p>" + esc(f[1]) + "</p>" +
+          '<span class="module-more">View details ' + icon("arrow") + "</span></button>";
+      }).join("");
+      feats.querySelectorAll("[data-feature-card]").forEach(function (card) {
+        card.addEventListener("click", function () {
+          var i = Number(card.getAttribute("data-feature-card"));
+          var f = STATIC_FEATURES[i];
+          openDialog(f[0],
+            "<p>" + esc(f[1]) + "</p><ul>" +
+            (FEATURE_DETAILS[i] || []).map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") +
+            "</ul>",
+            [{ label: "Add to Discord", primary: true, href: BOT_INVITE_URL },
+             { label: "Browse commands", href: "#commands-page" }]);
+        });
+      });
+    }
     var cmds = $("commandsPreview");
     if (cmds) cmds.innerHTML = STATIC_COMMANDS.map(function (c) {
-      return '<div class="card"><h3>' + esc(c[0]) + '</h3><p class="pn-muted">' + esc(c[1]) + "</p></div>";
+      return '<article class="cmd-card"><h4>' + esc(c[0]) + "</h4><p>" +
+        c[1].split(" ").map(function (w) { return "<code>" + esc(w) + "</code>"; }).join(" ") +
+        "</p></article>";
     }).join("");
   }
 
+  function statsPick(d) {
+    var g = isObj(d.guild) ? d.guild : {};
+    function pick() {
+      for (var i = 0; i < arguments.length; i++) {
+        if (arguments[i] !== null && arguments[i] !== undefined) return arguments[i];
+      }
+      return null;
+    }
+    return {
+      online: !!d.online,
+      guildName: typeof d.guild === "string" ? d.guild : (g.name || ""),
+      members: pick(d.members, g.members, g.member_count),
+      channels: pick(d.channels, g.channels),
+      roles: pick(d.roles, g.roles),
+      commands: pick(d.commands, d.commands_total),
+      executed: pick(d.commands_executed, d.executed),
+      openTickets: pick(d.open_tickets),
+      boost: pick(d.boost_level, g.boost_level),
+      latency: pick(d.latency_ms, d.latency, g.latency_ms),
+      uptime: pick(d.uptime_seconds, d.uptime),
+      recent: pickArray(d, ["recent_commands", "recent", "top_commands"])
+    };
+  }
+  function drawSparkline(canvas, values, color) {
+    if (!canvas || !canvas.getContext) return;
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || 260, h = canvas.clientHeight || 44;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    var ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+    if (!values.length) {
+      ctx.strokeStyle = "rgba(244,166,193,.35)"; ctx.setLineDash([4, 5]); ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(2, h / 2); ctx.lineTo(w - 2, h / 2); ctx.stroke();
+      return;
+    }
+    var pts = values.length === 1 ? [values[0], values[0]] : values;
+    var min = Math.min.apply(null, pts), max = Math.max.apply(null, pts);
+    if (max - min < 8) { max += 4; min = Math.max(0, min - 4); }
+    var pad = 5;
+    function X(i) { return pad + (w - pad * 2) * i / (pts.length - 1); }
+    function Y(v) { return h - pad - (h - pad * 2) * (v - min) / (max - min); }
+    var t0 = null;
+    function frame(ts) {
+      if (!t0) t0 = ts;
+      var t = Math.min(1, (ts - t0) / 650);
+      ctx.clearRect(0, 0, w, h);
+      var upto = Math.max(2, Math.ceil(pts.length * t));
+      ctx.beginPath();
+      for (var i = 0; i < upto; i++) { if (i === 0) ctx.moveTo(X(i), Y(pts[i])); else ctx.lineTo(X(i), Y(pts[i])); }
+      ctx.strokeStyle = color || "#F4A6C1"; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.stroke();
+      ctx.lineTo(X(upto - 1), h); ctx.lineTo(X(0), h); ctx.closePath();
+      ctx.fillStyle = "rgba(232,93,138,.20)"; ctx.fill();
+      ctx.beginPath();
+      ctx.arc(X(upto - 1), Y(pts[upto - 1]), 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff"; ctx.fill();
+      if (t < 1 && canvas.isConnected) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  function renderLiveConsole(st) {
+    var pillText = $("heroStatusText"), pill = $("heroStatusPill");
+    var dot = pill ? pill.querySelector(".status-dot") : null;
+    var lat = $("consoleLatency"), up = $("consoleUptime"),
+        guildEl = $("consoleGuild"), ticker = $("cmdTicker");
+    if (!st) {
+      if (pillText) pillText.textContent = "Live status unavailable";
+      if (dot) dot.className = "status-dot status-dot--off";
+      if (lat) lat.textContent = "—";
+      if (up) up.textContent = "—";
+      if (guildEl) guildEl.textContent = "Bot API not reachable";
+      if (ticker) ticker.innerHTML = '<span class="lc-muted">Live data unavailable — the bot API could not be reached. Nothing is shown here until it responds.</span>';
+      drawSparkline($("latencySpark"), []);
+      return;
+    }
+    if (pillText) pillText.textContent = st.online
+      ? "Bot online" + (st.guildName ? " · " + st.guildName : "") : "Bot starting up";
+    if (dot) dot.className = "status-dot " + (st.online ? "status-dot--on" : "status-dot--wait");
+    if (lat) lat.textContent = st.latency !== null ? Math.round(Number(st.latency)) + " ms" : "—";
+    if (up) up.textContent = st.uptime !== null ? fmtUptime(st.uptime) : "—";
+    if (guildEl) guildEl.textContent = st.guildName || "";
+    drawSparkline($("latencySpark"), state.latencyHistory.slice(-24));
+    if (ticker) {
+      var lines = [];
+      st.recent.slice(0, 4).forEach(function (r) {
+        if (isObj(r)) {
+          var name = r.name || r.command || r.cmd || "";
+          if (!name) return;
+          var meta = r.executions !== undefined ? fmtNum(r.executions) + " runs"
+            : (r.user || r.username || r.channel || "");
+          lines.push({ cmd: "!" + String(name).replace(/^!/, ""), meta: String(meta) });
+        } else if (typeof r === "string") lines.push({ cmd: r, meta: "" });
+      });
+      if (!lines.length) {
+        if (st.commands !== null) lines.push({ cmd: fmtNum(st.commands) + " commands", meta: "ready in Discord" });
+        if (st.executed !== null) lines.push({ cmd: fmtNum(st.executed) + " executed", meta: "since counting began" });
+        if (st.members !== null) lines.push({ cmd: fmtNum(st.members) + " members", meta: st.guildName || "in server" });
+        if (st.openTickets !== null) lines.push({ cmd: fmtNum(st.openTickets) + " open tickets", meta: "support queue" });
+      }
+      ticker.innerHTML = lines.length
+        ? lines.map(function (l, i) {
+            return '<div class="lc-ticker-line" style="animation-delay:' + (i * 90) + 'ms"><code>' +
+              esc(l.cmd) + "</code><span>" + esc(l.meta) + "</span></div>";
+          }).join("")
+        : '<span class="lc-muted">Bot is online, but it has not reported command activity yet.</span>';
+    }
+  }
   function loadPublicStats() {
     var wrap = $("publicStats");
-    if (!wrap) return;
-    wrap.innerHTML = skeletonHTML(4);
     // No token header on purpose: /api/stats is the public endpoint.
-    fetch(apiBase() + "/api/stats").then(function (res) {
+    return fetch(apiBase() + "/api/stats").then(function (res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }).then(function (d) {
-      var g = isObj(d.guild) ? d.guild : {};
-      var pick = function () {
-        for (var i = 0; i < arguments.length; i++) {
-          if (arguments[i] !== null && arguments[i] !== undefined) return arguments[i];
-        }
-        return null;
-      };
+      var st = statsPick(d || {});
+      state.stats = st; state.statsOk = true;
+      if (st.latency !== null && isFinite(Number(st.latency))) {
+        state.latencyHistory.push(Number(st.latency));
+        if (state.latencyHistory.length > 40) state.latencyHistory.shift();
+      }
+      renderLiveConsole(st);
+      if (!wrap) return;
       var cards = "";
       var add = function (label, v) { if (v !== null) cards += statCard(label, fmtNum(v)); };
-      add("Members", pick(d.members, g.members));
-      add("Channels", pick(d.channels, g.channels));
-      add("Roles", pick(d.roles, g.roles));
-      add("Commands", pick(d.commands, d.commands_total));
-      add("Open tickets", pick(d.open_tickets));
-      add("Boost level", pick(d.boost_level, g.boost_level));
-      if (!cards) throw new Error("empty");
-      var guildName = typeof d.guild === "string" ? d.guild : g.name;
-      wrap.innerHTML =
-        '<p style="margin-bottom:12px">' +
-        (d.online ? badge("Bot online", true) : badge("Bot starting up", false)) +
-        (guildName ? ' <span class="pn-muted">' + esc(guildName) + "</span>" : "") +
-        '</p><div class="stat-grid">' + cards + "</div>";
+      add("Members", st.members); add("Channels", st.channels); add("Roles", st.roles);
+      add("Commands", st.commands); add("Open tickets", st.openTickets); add("Boost level", st.boost);
+      wrap.innerHTML = cards
+        ? '<div class="stat-grid">' + cards + "</div>"
+        : emptyHTML("Live statistics unavailable");
     }).catch(function () {
-      wrap.innerHTML = emptyHTML("Live statistics unavailable");
+      state.stats = null; state.statsOk = false;
+      renderLiveConsole(null);
+      if (wrap) wrap.innerHTML = emptyHTML("Live statistics unavailable — the bot may be offline or restarting.");
     });
   }
+  function startClock() {
+    var el = $("consoleClock");
+    if (!el) return;
+    function tick() {
+      var d = new Date();
+      el.textContent = d.toLocaleTimeString("en-IN", { hour12: false });
+    }
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  // ------------------------------------------------------- dialog & sheets
+  function openDialog(title, bodyHTML, buttons) {
+    var dlg = $("pnDialog");
+    if (!dlg) return;
+    $("pnDialogTitle").textContent = title;
+    $("pnDialogBody").innerHTML = bodyHTML || "";
+    var foot = $("pnDialogFoot");
+    foot.innerHTML = "";
+    (buttons || [{ label: "Close" }]).forEach(function (b) {
+      var el;
+      if (b.href) {
+        el = document.createElement("a");
+        el.href = b.href;
+        if (/^https?:/.test(b.href)) { el.target = "_blank"; el.rel = "noopener"; }
+      } else el = document.createElement("button"), el.type = "button";
+      el.className = "btn " + (b.primary ? "btn-primary" : b.danger ? "btn-danger" : "btn-ghost");
+      el.textContent = b.label;
+      el.addEventListener("click", function () {
+        if (b.onClick) b.onClick();
+        if (!b.keepOpen) closeDialog();
+      });
+      foot.appendChild(el);
+    });
+    show(dlg, true);
+    document.body.style.overflow = "hidden";
+    var close = $("pnDialogClose");
+    if (close) close.focus();
+  }
+  function closeDialog() {
+    var dlg = $("pnDialog");
+    if (dlg) show(dlg, false);
+    document.body.style.overflow = "";
+  }
+  function confirmDialog(title, message, confirmLabel, onConfirm, danger) {
+    openDialog(title, "<p>" + esc(message) + "</p>", [
+      { label: "Cancel" },
+      { label: confirmLabel, primary: !danger, danger: !!danger, onClick: onConfirm }
+    ]);
+  }
+  function openSheet(id) {
+    var sh = $(id);
+    if (!sh) return;
+    show(sh, true);
+    document.body.style.overflow = "hidden";
+  }
+  function closeSheet(id) {
+    var sh = $(id);
+    if (sh) show(sh, false);
+    document.body.style.overflow = "";
+  }
+  function closeAllSheets() { closeSheet("menuSheet"); closeSheet("modulesSheet"); }
 
   // ------------------------------------------------------------ view routing
   function showView(name) {
@@ -344,7 +604,19 @@
     var parts = path.split("/");
     return { route: parts[0], arg: parts[1] || params.get("guild") || "", params: params };
   }
+  var PUBLIC_PAGES = ["commands-page", "tools", "status", "docs"];
+  function updateNavActive(route) {
+    document.querySelectorAll("[data-nav-route]").forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("data-nav-route") === route ||
+        (route === "" && a.getAttribute("data-nav-route") === "top"));
+    });
+  }
+  function showHome() {
+    show($("top"), true);
+    show($("publicPage"), false);
+  }
   function routeFromHash() {
+    closeAllSheets();
     if (isControlRoute()) {
       if (state.connected) { showView("app"); return; }
       showView("login");
@@ -362,15 +634,20 @@
     } else if (parsed.route === "verify-done") {
       showView("dash");
       renderVerifyDoneView();
+    } else if (PUBLIC_PAGES.indexOf(parsed.route) !== -1) {
+      showView("public");
+      renderPublicPage(parsed.route);
     } else {
       showView("public");
+      showHome();
       // In-page anchors (#features, #commands, #top, #systems): scroll to
       // the section instead of snapping back to the top.
-      if (["features", "commands", "systems", "top"].indexOf(parsed.route) !== -1) {
+      if (["features", "commands", "systems", "top", "how", "access"].indexOf(parsed.route) !== -1) {
         var target = $(parsed.route);
         if (target) target.scrollIntoView();
       }
     }
+    updateNavActive(parsed.route);
   }
   function loginError(message) {
     var el = $("loginError");
@@ -402,6 +679,16 @@
       localStorage.setItem(LS_TOKEN, apiToken());
       var sn = $("serverName");
       if (sn) sn.textContent = cfg.guild || "Petalnodes";
+      var swn = $("serverSwitcherName");
+      if (swn) swn.textContent = cfg.guild || "Petalnodes";
+      var swi = $("serverSwitcherIcon");
+      if (swi) {
+        if (cfg.guild_icon && /^https:\/\//.test(cfg.guild_icon)) {
+          swi.innerHTML = '<img src="' + esc(cfg.guild_icon) + '" alt="">';
+        } else {
+          swi.textContent = (cfg.guild || "P").trim().charAt(0).toUpperCase() || "P";
+        }
+      }
       if (!isControlRoute()) history.replaceState(null, "", "#control");
       showView("app");
       buildNav();
@@ -751,27 +1038,460 @@
       '<p style="margin-top:18px"><a class="btn btn-primary btn-lg" href="#servers">Go to my servers</a></p></div>';
   }
 
-  // ---------------------------------------------------------------- modules
-  var MODULES = [
-    ["overview", "Overview"], ["bot", "Bot"], ["commands", "Commands"],
-    ["features", "Features"], ["tickets", "Tickets"], ["welcome", "Welcome"],
-    ["embeds", "Embeds"], ["moderation", "Moderation"], ["security", "Security"],
-    ["automod", "Automod"], ["roles", "Roles"], ["leveling", "Leveling"],
-    ["giveaways", "Giveaways"], ["suggestions", "Suggestions"], ["logs", "Logs"],
-    ["analytics", "Analytics"], ["economy", "Economy"], ["automations", "Automations"],
-    ["backups", "Backups"], ["ai", "AI"], ["settings", "Settings"]
+
+  // --------------------------------------------------------- public pages
+  function renderPublicPage(route) {
+    var page = $("publicPage");
+    if (!page) return;
+    show($("top"), false);
+    show(page, true);
+    window.scrollTo(0, 0);
+    if (route === "commands-page") renderCommandsPage(page);
+    else if (route === "tools") renderToolsPage(page);
+    else if (route === "status") renderStatusPage(page);
+    else if (route === "docs") renderDocsPage(page);
+  }
+  function pageHero(eyebrow, title, sub) {
+    return '<div class="page-hero"><p class="eyebrow">' + esc(eyebrow) + "</p><h1>" +
+      esc(title) + "</h1><p>" + esc(sub) + "</p></div>";
+  }
+
+  var COMMAND_DESCRIPTIONS = {
+    announce: "Post an announcement panel", update: "Post an update message", panel: "Refresh a plan panel",
+    embed: "Build and send an embed", say: "Make the bot say a message", np: "Manage no-prefix access",
+    ban: "Ban a member", kick: "Kick a member", timeout: "Timeout a member", warn: "Warn a member",
+    warnings: "View a member's warnings", purge: "Bulk-delete messages", lock: "Lock a channel",
+    unlock: "Unlock a channel", slowmode: "Set channel slowmode", nick: "Change a nickname",
+    massrole: "Give or remove a role in bulk", case: "View a moderation case",
+    staffnote: "Add a staff note", notes: "View staff notes", appeal: "Appeal a punishment",
+    tempban: "Ban for a set duration", softban: "Ban and unban to clear messages",
+    antinuke: "Anti-nuke protection settings", raidmode: "Toggle raid mode", panic: "Panic lock the server",
+    automod: "Automod settings", filter: "Manage filtered words", captcha: "Captcha verification settings",
+    altconfig: "Anti-alt account settings", scamfilter: "Scam-link protection",
+    autorole: "Auto-role on join", rr: "Reaction roles", rolespanel: "Post the roles panel",
+    temprole: "Give a role for a set time", welcomedm: "Welcome DM settings", tempvoice: "Temporary voice channels",
+    ticketadd: "Add a member to a ticket", ticketclaim: "Claim a ticket", ticketclose: "Close a ticket",
+    transcript: "Get a ticket transcript", faq: "Show FAQ answers", ask: "Ask the FAQ bot",
+    rank: "View your rank card", leveltop: "Level leaderboard", balance: "Check your coins",
+    daily: "Claim daily coins", weekly: "Claim weekly coins", work: "Work for coins",
+    pay: "Pay another member", shop: "Open the shop", inventory: "View your inventory",
+    baltop: "Richest members leaderboard", gstart: "Start a giveaway", gend: "End a giveaway",
+    greroll: "Reroll a giveaway winner", poll: "Create a poll", confess: "Anonymous confession",
+    suggest: "Make a suggestion", counting: "Counting game settings", starboard: "Starboard settings",
+    birthday: "Birthday system", userinfo: "Info about a user", serverinfo: "Info about the server",
+    avatar: "View an avatar", ping: "Check bot latency", remind: "Set a reminder",
+    analytics: "Server analytics", social: "Social feed settings", scheduleannounce: "Schedule an announcement",
+    cc: "Custom commands", serverbackup: "Back up server structure", help: "Command help",
+    play: "Play a song", skip: "Skip the song", queue: "View the music queue",
+    nowplaying: "Current song", volume: "Set music volume", loop: "Loop the queue",
+    shuffle: "Shuffle the queue", leave: "Leave voice", wipeall: "Owner wipe command",
+    testwelcome: "Test the welcome message", backupdb: "Back up the database",
+    serverrestore: "Restore server structure", setup: "Run full server setup"
+  };
+  function staticCommandList() {
+    var out = [];
+    STATIC_COMMANDS.forEach(function (cat) {
+      cat[1].split(" ").forEach(function (w) {
+        var name = w.replace(/^!/, "");
+        if (name === "all") return;
+        out.push({ name: name, category: cat[0], aliases: [],
+          description: COMMAND_DESCRIPTIONS[name] || "",
+          usage: "!" + name });
+      });
+    });
+    return out;
+  }
+  function renderCommandsPage(page) {
+    page.innerHTML = pageHero("Commands", "Every command, one search away",
+      "Tap a command to see aliases and usage. In Discord, type !help for the live list.") +
+      '<div class="search-bar">' + icon("commands") +
+      '<input id="pubCmdSearch" type="search" placeholder="Search commands, e.g. ban, ticket, rank" aria-label="Search commands"></div>' +
+      '<div class="pill-row" id="pubCmdPills"></div><div id="pubCmdList">' + skeletonHTML(4) + "</div>" +
+      '<p class="pn-muted" id="pubCmdNote" style="text-align:center;margin-top:18px"></p>';
+
+    function draw(all, sourceNote) {
+      var cats = [];
+      all.forEach(function (c) { if (cats.indexOf(c.category) === -1) cats.push(c.category); });
+      var activeCat = "";
+      var pills = $("pubCmdPills");
+      function drawPills() {
+        pills.innerHTML = '<button type="button" class="cat-pill' + (!activeCat ? " active" : "") +
+          '" data-cat="">All <small>' + all.length + "</small></button>" +
+          cats.map(function (c) {
+            var n = all.filter(function (x) { return x.category === c; }).length;
+            return '<button type="button" class="cat-pill' + (activeCat === c ? " active" : "") +
+              '" data-cat="' + esc(c) + '">' + esc(c) + " <small>" + n + "</small></button>";
+          }).join("");
+        pills.querySelectorAll("[data-cat]").forEach(function (b) {
+          b.addEventListener("click", function () { activeCat = b.getAttribute("data-cat"); drawPills(); drawList(); });
+        });
+      }
+      function drawList() {
+        var q = ($("pubCmdSearch").value || "").trim().toLowerCase().replace(/^!/, "");
+        var rows = all.filter(function (c) {
+          if (activeCat && c.category !== activeCat) return false;
+          if (!q) return true;
+          return [c.name, c.description, c.category, (c.aliases || []).join(" ")]
+            .join(" ").toLowerCase().indexOf(q) !== -1;
+        });
+        var list = $("pubCmdList");
+        if (!rows.length) {
+          list.innerHTML = '<div class="empty-state-box"><h3>No commands match</h3>' +
+            "<p>Try a shorter search, or clear the category filter.</p></div>";
+          return;
+        }
+        list.innerHTML = '<div class="accordion">' + rows.map(function (c) {
+          var aliases = (c.aliases || []).filter(Boolean);
+          return '<div class="acc-row"><button type="button" class="acc-head" aria-expanded="false">' +
+            "<code>!" + esc(c.name) + '</code><span class="acc-desc">' + esc(c.description || c.category) +
+            "</span>" + icon("chevron", "acc-chev") + "</button>" +
+            '<div class="acc-body"><div><div class="acc-inner">' +
+            (c.description ? "<p style=\"margin:0\">" + esc(c.description) + "</p>" : "") +
+            '<div class="acc-meta"><span>Usage</span><code>' + esc(c.usage || ("!" + c.name)) + "</code>" +
+            (aliases.length ? "<span>Aliases</span>" + aliases.map(function (a) {
+              return "<code>!" + esc(String(a).replace(/^!/, "")) + "</code>"; }).join("") : "") +
+            '<span class="badge badge-pink">' + esc(c.category) + "</span></div>" +
+            "</div></div></div></div>";
+        }).join("") + "</div>";
+        list.querySelectorAll(".acc-head").forEach(function (head) {
+          head.addEventListener("click", function () {
+            var row = head.parentElement;
+            var open = row.classList.toggle("open");
+            head.setAttribute("aria-expanded", open ? "true" : "false");
+          });
+        });
+      }
+      drawPills(); drawList();
+      $("pubCmdSearch").addEventListener("input", drawList);
+      $("pubCmdNote").textContent = sourceNote;
+    }
+
+    if (state.publicCommands) { draw(state.publicCommands.list, state.publicCommands.note); return; }
+    // Try the live list first (works when the bot exposes it publicly);
+    // otherwise fall back to the known static list and say so.
+    fetch(apiBase() + "/api/commands").then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).then(function (d) {
+      var rows = pickArray(d, ["commands"]).filter(function (c) { return c && c.name; })
+        .map(function (c) {
+          return { name: String(c.name).replace(/^!/, ""), category: c.category || "General",
+            aliases: Array.isArray(c.aliases) ? c.aliases : [],
+            description: c.description || COMMAND_DESCRIPTIONS[String(c.name).replace(/^!/, "")] || "",
+            usage: c.usage || ("!" + c.name) };
+        });
+      if (!rows.length) throw new Error("empty");
+      state.publicCommands = { list: rows, note: "Live list loaded from the bot." };
+      if ($("pubCmdList")) draw(rows, state.publicCommands.note);
+    }).catch(function () {
+      var rows = staticCommandList();
+      state.publicCommands = { list: rows,
+        note: "Showing the known command list — the live list needs the bot online. Type !help in Discord for the full list." };
+      if ($("pubCmdList")) draw(rows, state.publicCommands.note);
+    });
+  }
+
+  var DISCORD_PERMISSIONS = [
+    ["Create Instant Invite", 0], ["Kick Members", 1], ["Ban Members", 2], ["Administrator", 3],
+    ["Manage Channels", 4], ["Manage Guild", 5], ["Add Reactions", 6], ["View Audit Log", 7],
+    ["Priority Speaker", 8], ["Stream", 9], ["View Channel", 10], ["Send Messages", 11],
+    ["Send TTS Messages", 12], ["Manage Messages", 13], ["Embed Links", 14], ["Attach Files", 15],
+    ["Read Message History", 16], ["Mention Everyone", 17], ["Use External Emojis", 18],
+    ["View Guild Insights", 19], ["Connect", 20], ["Speak", 21], ["Mute Members", 22],
+    ["Deafen Members", 23], ["Move Members", 24], ["Use VAD", 25], ["Change Nickname", 26],
+    ["Manage Nicknames", 27], ["Manage Roles", 28], ["Manage Webhooks", 29],
+    ["Manage Emojis and Stickers", 30], ["Use Application Commands", 31], ["Request to Speak", 32],
+    ["Manage Events", 33], ["Manage Threads", 34], ["Create Public Threads", 35],
+    ["Create Private Threads", 36], ["Use External Stickers", 37], ["Send Messages in Threads", 38],
+    ["Use Embedded Activities", 39], ["Moderate Members", 40]
   ];
+  function renderToolsPage(page) {
+    page.innerHTML = pageHero("Tools", "Discord tools, right in your browser",
+      "Pure client-side utilities — nothing you type here leaves this page.") +
+      '<div class="tools-grid">' +
+
+      '<div class="card tool-card"><h3>' + icon("hash") + "Snowflake decoder</h3>" +
+      '<p class="pn-muted">Paste any Discord ID to see when it was created.</p>' +
+      '<div class="pn-field"><label for="toolSnowflake">Discord ID</label>' +
+      '<input class="pn-input" id="toolSnowflake" inputmode="numeric" placeholder="e.g. 1566821386130030642"></div>' +
+      '<div class="tool-result" id="snowflakeResult">Waiting for an ID…</div></div>' +
+
+      '<div class="card tool-card"><h3>' + icon("key") + "Permission calculator</h3>" +
+      '<p class="pn-muted">Tick permissions to get the integer and a bot invite link.</p>' +
+      '<div class="perm-grid" id="permGrid">' + DISCORD_PERMISSIONS.map(function (perm, i) {
+        return '<label class="perm-item"><input type="checkbox" data-perm="' + i + '"> ' + esc(perm[0]) + "</label>";
+      }).join("") + "</div>" +
+      '<div class="tool-result" id="permResult" style="margin-top:12px">0</div>' +
+      '<div class="copy-row"><button type="button" class="btn btn-ghost" id="permCopyInt">Copy integer</button>' +
+      '<button type="button" class="btn btn-ghost" id="permCopyInvite">Copy invite link</button>' +
+      '<button type="button" class="btn btn-ghost" id="permAdmin">Administrator</button>' +
+      '<button type="button" class="btn btn-ghost" id="permClear">Clear</button></div></div>' +
+
+      '<div class="card tool-card"><h3>' + icon("clock") + "Timestamp generator</h3>" +
+      '<p class="pn-muted">Pick a date and time to get Discord timestamp codes that render in every timezone.</p>' +
+      '<div class="pn-field"><label for="toolWhen">Date &amp; time (your timezone)</label>' +
+      '<input class="pn-input" id="toolWhen" type="datetime-local"></div>' +
+      '<div class="tool-result" id="tsResult">Pick a date above…</div>' +
+      '<div class="copy-row" id="tsCopyRow"></div></div>' +
+      "</div>";
+
+    // Snowflake: timestamp = (id >> 22) + Discord epoch.
+    var sf = $("toolSnowflake");
+    sf.addEventListener("input", function () {
+      var v = sf.value.trim();
+      var out = $("snowflakeResult");
+      if (!/^\d{5,25}$/.test(v)) { out.textContent = v ? "That does not look like a Discord ID (digits only)." : "Waiting for an ID…"; return; }
+      try {
+        var ms = Number((BigInt(v) >> 22n) + 1420070400000n);
+        var d = new Date(ms);
+        out.textContent = "Created: " + d.toLocaleString("en-IN") + "\nUnix: " + Math.floor(ms / 1000) +
+          "\nRelative: <t:" + Math.floor(ms / 1000) + ":R>";
+      } catch (e) { out.textContent = "Could not decode that ID."; }
+    });
+
+    // Permissions (BigInt — flags go past 32 bits).
+    var permValue = 0n;
+    function drawPerms() {
+      permValue = 0n;
+      page.querySelectorAll("[data-perm]").forEach(function (box) {
+        if (box.checked) permValue |= (1n << BigInt(DISCORD_PERMISSIONS[Number(box.getAttribute("data-perm"))][1]));
+      });
+      $("permResult").textContent = permValue.toString();
+    }
+    page.querySelectorAll("[data-perm]").forEach(function (box) { box.addEventListener("change", drawPerms); });
+    $("permCopyInt").addEventListener("click", function () { copyText(permValue.toString(), "Permission integer copied."); });
+    $("permCopyInvite").addEventListener("click", function () {
+      copyText("https://discord.com/oauth2/authorize?client_id=1566821386130030642&permissions=" +
+        permValue.toString() + "&scope=bot%20applications.commands", "Invite link copied.");
+    });
+    $("permAdmin").addEventListener("click", function () {
+      page.querySelectorAll("[data-perm]").forEach(function (box) {
+        box.checked = DISCORD_PERMISSIONS[Number(box.getAttribute("data-perm"))][0] === "Administrator";
+      });
+      drawPerms();
+    });
+    $("permClear").addEventListener("click", function () {
+      page.querySelectorAll("[data-perm]").forEach(function (box) { box.checked = false; });
+      drawPerms();
+    });
+
+    // Timestamps.
+    var when = $("toolWhen");
+    var now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    when.value = now.toISOString().slice(0, 16);
+    function drawTs() {
+      var d = new Date(when.value);
+      var out = $("tsResult"), row = $("tsCopyRow");
+      if (isNaN(d.getTime())) { out.textContent = "Pick a valid date above…"; row.innerHTML = ""; return; }
+      var sec = Math.floor(d.getTime() / 1000);
+      var formats = [["t", "Short time"], ["T", "Long time"], ["d", "Short date"], ["D", "Long date"],
+                     ["f", "Date + time"], ["F", "Full date + time"], ["R", "Relative"]];
+      out.textContent = formats.map(function (f) { return "<t:" + sec + ":" + f[0] + ">  (" + f[1] + ")"; }).join("\n");
+      row.innerHTML = formats.map(function (f) {
+        return '<button type="button" class="btn btn-ghost btn-sm" data-ts-copy="' + f[0] + '">Copy :' + f[0] + "</button>";
+      }).join("");
+      row.querySelectorAll("[data-ts-copy]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          copyText("<t:" + sec + ":" + b.getAttribute("data-ts-copy") + ">", "Timestamp copied.");
+        });
+      });
+    }
+    when.addEventListener("input", drawTs);
+    drawTs();
+  }
+
+  function renderStatusPage(page) {
+    page.innerHTML = pageHero("Status", "Bot status",
+      "Live numbers straight from the bot API. If it cannot be reached, this page says so — no invented uptime.") +
+      '<div id="statusBody">' + skeletonHTML(4) + "</div>";
+    loadPublicStats().then(function () {
+      var body = $("statusBody");
+      if (!body) return;
+      var st = state.stats;
+      if (!state.statsOk || !st) {
+        body.innerHTML = '<div class="empty-state-box"><h3>Status unavailable</h3>' +
+          "<p>The bot API did not respond. The bot may be offline or restarting — " +
+          "check again in a minute, or ask in the support Discord.</p>" +
+          '<p style="margin-top:16px"><button type="button" class="btn btn-primary" id="statusRetry">Check again</button> ' +
+          '<a class="btn btn-ghost" href="https://discord.gg/GS3wuc4HGk" target="_blank" rel="noopener">Support Discord</a></p></div>';
+        $("statusRetry").addEventListener("click", function () { renderStatusPage(page); });
+        return;
+      }
+      var cards = "";
+      var add = function (label, v) { if (v !== null) cards += statCard(label, typeof v === "number" ? fmtNum(v) : v); };
+      add("Status", st.online ? "Online" : "Starting");
+      add("Latency", st.latency !== null ? Math.round(Number(st.latency)) + " ms" : null);
+      add("Uptime", st.uptime !== null ? fmtUptime(st.uptime) : null);
+      add("Members", st.members); add("Channels", st.channels); add("Roles", st.roles);
+      add("Commands", st.commands); add("Commands executed", st.executed);
+      add("Open tickets", st.openTickets); add("Boost level", st.boost);
+      body.innerHTML =
+        '<p style="text-align:center;margin-bottom:18px">' +
+        (st.online ? badge("Bot online", true) : badge("Bot starting up", false)) +
+        (st.guildName ? ' <span class="pn-muted">' + esc(st.guildName) + "</span>" : "") + "</p>" +
+        '<div class="stat-grid">' + cards + "</div>" +
+        '<div class="pn-grid" style="margin-top:16px">' +
+        '<div class="card chart-card"><h3>Gateway latency</h3>' +
+        '<p class="pn-muted">Samples collected while this page is open (checked every 30 seconds).</p>' +
+        '<canvas id="statusLatencyChart" aria-label="Latency chart"></canvas></div>' +
+        '<div class="card chart-card"><h3>Server size</h3>' +
+        '<p class="pn-muted">Current members, channels and roles reported by the bot.</p>' +
+        '<canvas id="statusSizeChart" aria-label="Server size chart"></canvas></div></div>' +
+        '<p style="text-align:center;margin-top:20px"><button type="button" class="btn btn-ghost" id="statusRetry">Refresh now</button></p>';
+      drawSparkline($("statusLatencyChart"), state.latencyHistory.slice(-24), "#E85D8A");
+      drawBarChart($("statusSizeChart"),
+        [["Members", st.members], ["Channels", st.channels], ["Roles", st.roles],
+         ["Commands", st.commands], ["Open tickets", st.openTickets]]
+          .filter(function (x) { return x[1] !== null; }));
+      $("statusRetry").addEventListener("click", function () { renderStatusPage(page); });
+    });
+  }
+  function drawBarChart(canvas, pairs) {
+    if (!canvas || !canvas.getContext || !pairs.length) return;
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || 420, h = 180;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    var ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    var max = Math.max.apply(null, pairs.map(function (x) { return Number(x[1]) || 0; })) || 1;
+    var bw = Math.min(64, (w - 30) / pairs.length - 18);
+    var gap = (w - bw * pairs.length) / (pairs.length + 1);
+    var t0 = null;
+    function frame(ts) {
+      if (!t0) t0 = ts;
+      var t = Math.min(1, (ts - t0) / 700);
+      var ease = 1 - Math.pow(1 - t, 3);
+      ctx.clearRect(0, 0, w, h);
+      pairs.forEach(function (pair, i) {
+        var v = Number(pair[1]) || 0;
+        var bh = Math.max(4, (h - 52) * (v / max)) * ease;
+        var x = gap + i * (bw + gap), y = h - 30 - bh;
+        ctx.fillStyle = i % 2 ? "#F4A6C1" : "#E85D8A";
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, 7); else ctx.rect(x, y, bw, bh);
+        ctx.fill();
+        ctx.fillStyle = "#29232A"; ctx.font = "800 13px Nunito, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(fmtNum(v), x + bw / 2, y - 7);
+        ctx.fillStyle = "#777078"; ctx.font = "700 11.5px Nunito, sans-serif";
+        ctx.fillText(pair[0], x + bw / 2, h - 10);
+      });
+      if (t < 1 && canvas.isConnected) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function renderDocsPage(page) {
+    var sections = [
+      ["getting-started", "Getting started",
+        "<p>Add the bot to your server, then log in with Discord and open <strong>My Servers</strong>. " +
+        "Pick a server you manage — channels are auto-detected by name, and you can adjust every slot before saving.</p>" +
+        "<p>In Discord, type <code>!help</code> for the full command list, or browse the <a href=\"#commands-page\">commands page</a>.</p>"],
+      ["commands-np", "Commands & no-prefix (NP)",
+        "<p>Commands use the <code>!</code> prefix by default, like <code>!ban</code> or <code>!rank</code>.</p>" +
+        "<p>Trusted users can be given <strong>NP</strong> access so they can run commands with no prefix at all — " +
+        "just <code>ping</code> or <code>say hello</code>. The owner always has NP; grant it for a set time or for life with <code>!np add</code>.</p>"],
+      ["security", "Security: anti-nuke, automod, panic",
+        "<p>Anti-nuke watches for mass channel, role and ban actions and responds before damage spreads. " +
+        "Keep the trusted whitelist small — whitelisted users are never flagged.</p>" +
+        "<p>Automod filters bad words, links, invites, caps and mention spam. Raid mode and the panic lock " +
+        "are your emergency brakes: they restrict the server fast, and you lift them when things are calm.</p>"],
+      ["tickets", "Tickets & transcripts",
+        "<p>Support, billing, sales and report tickets with claiming, transfers and ratings. " +
+        "When a ticket closes, a full HTML transcript is saved and can be shared by link — " +
+        "anyone with the link can view it, so share it only with people who should see that ticket.</p>"],
+      ["verification", "Verification & member backup",
+        "<p>Members verify once through Discord OAuth. The approval screen shows exactly what is shared: " +
+        "their profile, server list, and permission for the bot to add them to servers. That last part is how " +
+        "member restore works — if a server is ever lost, verified members can be added back automatically. " +
+        "Access can be removed any time in Discord under Settings, then Authorized Apps.</p>"],
+      ["access", "Access model",
+        "<p><strong>Members</strong> verify in-server and use commands — no dashboard account.</p>" +
+        "<p><strong>Server admins</strong> (Administrator or Manage Server) log in with Discord to configure their server.</p>" +
+        "<p><strong>The bot owner</strong> uses the token-protected console for every module, including panic mode, backups and premium.</p>"],
+      ["terms", "Terms of use",
+        "<p>Petalnodes is provided as-is for community management. Do not use the bot to harass members, " +
+        "spam other servers, or break Discord's Terms of Service. The owner may remove the bot from a server " +
+        "that abuses it. Features may change as the bot improves.</p>"],
+      ["privacy", "Privacy & data",
+        "<p>The bot stores what it needs to run: server settings, moderation cases, tickets and transcripts, " +
+        "levels and economy balances, and verified-member records for restore. Dashboard login uses Discord OAuth; " +
+        "the browser never sees a Discord token. To have your data removed, contact the owner in the support Discord.</p>"]
+    ];
+    page.innerHTML = pageHero("Docs", "Documentation",
+      "How the bot works, who can do what, and what data it keeps.") +
+      '<div class="docs-grid"><nav class="docs-nav" aria-label="Documentation sections">' +
+      sections.map(function (sec) {
+        return '<a href="#docs" data-doc-target="' + sec[0] + '">' + esc(sec[1]) + "</a>";
+      }).join("") + '</nav><div class="docs-body">' +
+      sections.map(function (sec) {
+        return '<section id="doc-' + sec[0] + '"><h2>' + esc(sec[1]) + "</h2>" + sec[2] + "</section>";
+      }).join("") + "</div></div>";
+    page.querySelectorAll("[data-doc-target]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var target = $("doc-" + a.getAttribute("data-doc-target"));
+        if (target) target.scrollIntoView({ behavior: "smooth" });
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- modules
+  // Grouped console navigation. Every existing module keeps its id and
+  // renderer; the new console sections join the group they belong to.
+  var MODULE_GROUPS = [
+    ["Server", [["overview", "Overview"], ["bot", "Bot"], ["features", "Features"],
+                ["settings", "Settings"], ["premium", "Premium", "New"]]],
+    ["Protection", [["security", "Security"], ["panic", "Panic Mode", "New"],
+                    ["antibetray", "Anti-Betray", "New"], ["automod", "Automod"],
+                    ["imageblock", "Image Block", "New"], ["warden", "Warden", "New"]]],
+    ["Content", [["welcome", "Welcome"], ["embeds", "Embeds"],
+                 ["containers", "Containers", "New"], ["automations", "Automations"], ["ai", "AI"]]],
+    ["Members", [["moderation", "Moderation"], ["roles", "Roles"], ["leveling", "Leveling"],
+                 ["economy", "Economy"], ["giveaways", "Giveaways"], ["suggestions", "Suggestions"]]],
+    ["Voice", [["voicehubs", "Voice Hubs", "New"]]],
+    ["Messages", [["commands", "Commands"], ["tickets", "Tickets"]]],
+    ["Records", [["logs", "Logs"], ["serverlog", "Server Log", "New"],
+                 ["analytics", "Analytics"], ["backups", "Backups"]]]
+  ];
+  var MODULES = [];
+  MODULE_GROUPS.forEach(function (g) { g[1].forEach(function (m) { MODULES.push(m); }); });
+  function moduleGroupOf(id) {
+    for (var i = 0; i < MODULE_GROUPS.length; i++) {
+      if (MODULE_GROUPS[i][1].some(function (m) { return m[0] === id; })) return MODULE_GROUPS[i][0];
+    }
+    return "";
+  }
 
   function buildNav() {
     var nav = $("sideNav");
-    if (!nav) return;
-    nav.innerHTML = MODULES.map(function (m) {
-      return '<button type="button" class="pn-nav-item" data-module="' + esc(m[0]) + '">' +
-        esc(m[1]) + "</button>";
-    }).join("");
-    nav.querySelectorAll("[data-module]").forEach(function (btn) {
-      btn.addEventListener("click", function () { navigate(btn.getAttribute("data-module")); });
-    });
+    if (nav) {
+      nav.innerHTML = MODULE_GROUPS.map(function (g) {
+        return '<p class="side-group-label">' + esc(g[0]) + "</p>" + g[1].map(function (m) {
+          return '<button type="button" class="pn-nav-item" data-module="' + esc(m[0]) + '">' +
+            icon(m[0]) + "<span>" + esc(m[1]) + "</span>" +
+            (m[2] ? '<span class="nav-badge">' + esc(m[2]) + "</span>" : "") + "</button>";
+        }).join("");
+      }).join("");
+      nav.querySelectorAll("[data-module]").forEach(function (btn) {
+        btn.addEventListener("click", function () { navigate(btn.getAttribute("data-module")); });
+      });
+    }
+    var sheetBody = $("modulesSheetBody");
+    if (sheetBody) {
+      sheetBody.innerHTML = MODULE_GROUPS.map(function (g) {
+        return '<p class="sheet-group">' + esc(g[0]) + "</p>" + g[1].map(function (m) {
+          return '<button type="button" class="sheet-link" data-sheet-module="' + esc(m[0]) + '">' +
+            "<span>" + esc(m[1]) + "</span>" + (m[2] ? "<small>" + esc(m[2]) + "</small>" : "") + "</button>";
+        }).join("");
+      }).join("");
+      sheetBody.querySelectorAll("[data-sheet-module]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          closeSheet("modulesSheet");
+          navigate(btn.getAttribute("data-sheet-module"));
+        });
+      });
+    }
   }
 
   function navigate(moduleId) {
@@ -786,6 +1506,13 @@
     });
     var sidebar = $("sidebar");
     if (sidebar) sidebar.classList.remove("open");
+    closeSheet("modulesSheet");
+    document.querySelectorAll("[data-console-nav]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-console-nav") === moduleId);
+    });
+    document.querySelectorAll("[data-sheet-module]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-sheet-module") === moduleId);
+    });
     var content = $("pageContent");
     if (!content) return;
     content.innerHTML = skeletonHTML(4);
@@ -1445,6 +2172,24 @@
         btn.textContent = "Restore members";
       });
     });
+    // New console contract: GET /api/console/backups lists stored backups
+    // when the backend serves it; until then this stays an honest note and
+    // the existing member-backup tools above keep working as before.
+    var section = document.createElement("div");
+    section.innerHTML = '<h3 class="pn-section-title">Stored backups</h3>' + skeletonHTML(2);
+    content.appendChild(section);
+    apiGet(consolePath("backups")).then(function (data) {
+      if (!stillOn("backups") || !section.isConnected) return;
+      var rows = pickArray(data, ["backups", "items", "snapshots"]);
+      section.innerHTML = '<h3 class="pn-section-title">Stored backups</h3>' +
+        (rows.length ? tableHTML(rows)
+          : emptyHTML("The bot reports no stored backups yet. Create one with !serverbackup in Discord."));
+    }).catch(function () {
+      if (!stillOn("backups") || !section.isConnected) return;
+      section.innerHTML = '<h3 class="pn-section-title">Stored backups</h3>' +
+        emptyHTML("Not connected yet — the bot backend for /api/console/backups did not respond. " +
+          "Server backups still work from Discord with !serverbackup.");
+    });
     return Promise.resolve();
   }
 
@@ -1551,6 +2296,549 @@
     });
   }
 
+
+  // ------------------------------------------- new console sections
+  // Backend contract (bot.py, built separately):
+  //   GET  /botapi/api/console/{section}  -> current settings/state JSON
+  //   POST /botapi/api/console/{section}  -> save settings / run an action
+  // Sections: panic, antibetray, imageblock, warden, containers,
+  // voicehubs, serverlog, backups, premium. Same X-Dashboard-Token header
+  // as every other admin call (apiGet/apiPost). Until the backend answers,
+  // each module shows an honest "Not connected yet" state — never a fake
+  // success and never a dead button.
+  function consolePath(section) { return "/api/console/" + section; }
+  function notConnectedHTML(section, title, err, moduleId) {
+    return '<div class="module-head"><div><h3>' + esc(title) + "</h3></div></div>" +
+      '<div class="not-connected"><span class="nc-icon">' + icon("plug") + "</span>" +
+      "<h3>Not connected yet</h3>" +
+      "<p>The bot backend for this module (<code>GET " + esc(consolePath(section)) + "</code>) " +
+      "did not respond, so there is nothing real to show or save yet. " +
+      "Once the bot serves this section, settings will load here automatically.</p>" +
+      (err ? '<p class="pn-muted">' + esc(err) + "</p>" : "") +
+      '<p style="margin-top:18px"><button type="button" class="btn btn-primary" data-retry="' +
+      esc(moduleId) + '">Retry connection</button></p></div>';
+  }
+  function moduleHeadHTML(title, desc, extra) {
+    return '<div class="module-head"><div><h3>' + esc(title) + "</h3><p>" + esc(desc) +
+      "</p></div>" + (extra || "") + "</div>";
+  }
+  // Loads a console section; draw(content, data, save) renders it.
+  // save(body, successMsg) POSTs back to the same section and toasts the
+  // backend's own message. Failures surface as errors, never fake success.
+  function consoleModule(moduleId, section, title, desc, draw) {
+    return function (content) {
+      return apiGet(consolePath(section)).then(function (data) {
+        if (!stillOn(moduleId)) return;
+        data = isObj(data) ? data : {};
+        function save(body, successMsg) {
+          return postToast(consolePath(section), body, successMsg || (title + " saved."));
+        }
+        draw(content, data, save);
+      }).catch(function (err) {
+        if (!stillOn(moduleId)) return;
+        content.innerHTML = notConnectedHTML(section, title, err.message, moduleId);
+        bindRetry(content);
+      });
+    };
+  }
+  function sectionConfig(data, section) {
+    if (isObj(data.config)) return data.config;
+    if (isObj(data.settings)) return data.settings;
+    if (section && isObj(data[section])) return data[section];
+    return data;
+  }
+  // Schema-driven settings form with an unsaved-changes save bar.
+  // fields: [{key,label,type:toggle|text|number|textarea|select|segmented,
+  //           options:[[value,label]], help, placeholder}]
+  function settingsFormHTML(fields, cfg) {
+    return fields.map(function (f) {
+      var v = cfg[f.key];
+      if (f.type === "toggle") {
+        return '<div class="pn-toggle-row"><span><strong>' + esc(f.label) + "</strong>" +
+          (f.help ? '<br><span class="pn-muted">' + esc(f.help) + "</span>" : "") + "</span>" +
+          switchHTML('data-cfg-field="' + esc(f.key) + '" data-cfg-type="toggle"', !!v, f.label) + "</div>";
+      }
+      if (f.type === "segmented") {
+        return '<div class="pn-field"><label>' + esc(f.label) + '</label>' +
+          '<div class="segmented" data-cfg-field="' + esc(f.key) + '" data-cfg-type="segmented" role="group" aria-label="' + esc(f.label) + '">' +
+          (f.options || []).map(function (o) {
+            return '<button type="button" data-seg-value="' + esc(o[0]) + '"' +
+              (String(v) === String(o[0]) ? ' class="active"' : "") + ">" + esc(o[1]) + "</button>";
+          }).join("") + "</div>" +
+          (f.help ? '<p class="pn-muted">' + esc(f.help) + "</p>" : "") + "</div>";
+      }
+      if (f.type === "select") {
+        return '<div class="pn-field"><label for="cfg-' + esc(f.key) + '">' + esc(f.label) + "</label>" +
+          '<select class="pn-input" id="cfg-' + esc(f.key) + '" data-cfg-field="' + esc(f.key) + '" data-cfg-type="select">' +
+          (f.options || []).map(function (o) {
+            return '<option value="' + esc(o[0]) + '"' + (String(v) === String(o[0]) ? " selected" : "") +
+              ">" + esc(o[1]) + "</option>";
+          }).join("") + "</select>" +
+          (f.help ? '<p class="pn-muted">' + esc(f.help) + "</p>" : "") + "</div>";
+      }
+      if (f.type === "textarea") {
+        return '<div class="pn-field"><label for="cfg-' + esc(f.key) + '">' + esc(f.label) + "</label>" +
+          '<textarea class="pn-input" id="cfg-' + esc(f.key) + '" rows="3" data-cfg-field="' + esc(f.key) +
+          '" data-cfg-type="textarea" placeholder="' + esc(f.placeholder || "") + '">' +
+          esc(v === null || v === undefined ? "" : v) + "</textarea>" +
+          (f.help ? '<p class="pn-muted">' + esc(f.help) + "</p>" : "") + "</div>";
+      }
+      return '<div class="pn-field"><label for="cfg-' + esc(f.key) + '">' + esc(f.label) + "</label>" +
+        '<input class="pn-input" id="cfg-' + esc(f.key) + '" type="' + (f.type === "number" ? "number" : "text") +
+        '" data-cfg-field="' + esc(f.key) + '" data-cfg-type="' + esc(f.type || "text") +
+        '" placeholder="' + esc(f.placeholder || "") + '" value="' +
+        esc(v === null || v === undefined ? "" : v) + '">' +
+        (f.help ? '<p class="pn-muted">' + esc(f.help) + "</p>" : "") + "</div>";
+    }).join("");
+  }
+  function collectSettings(root) {
+    var out = {};
+    root.querySelectorAll("[data-cfg-field]").forEach(function (el) {
+      var key = el.getAttribute("data-cfg-field"), type = el.getAttribute("data-cfg-type");
+      if (type === "toggle") out[key] = !!el.checked;
+      else if (type === "segmented") {
+        var active = el.querySelector("button.active");
+        out[key] = active ? active.getAttribute("data-seg-value") : "";
+      } else if (type === "number") {
+        out[key] = el.value === "" ? null : Number(el.value);
+      } else out[key] = el.value.trim ? el.value.trim() : el.value;
+    });
+    return out;
+  }
+  // Wires dirty-tracking + sticky save bar for a settings form inside root.
+  // onSave(values) must return a promise; the bar hides only on success.
+  function attachSaveBar(root, onSave) {
+    var bar = document.createElement("div");
+    bar.className = "save-bar";
+    bar.hidden = true;
+    bar.innerHTML = "<span>You have unsaved changes</span>" +
+      '<button type="button" class="btn btn-ghost" data-save-discard>Discard</button>' +
+      '<button type="button" class="btn btn-primary" data-save-apply>Save changes</button>';
+    root.appendChild(bar);
+    var initial = JSON.stringify(collectSettings(root));
+    function refresh() {
+      bar.hidden = JSON.stringify(collectSettings(root)) === initial;
+    }
+    root.addEventListener("input", refresh);
+    root.addEventListener("change", refresh);
+    root.querySelectorAll("[data-cfg-type='segmented']").forEach(function (seg) {
+      seg.querySelectorAll("button").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          seg.querySelectorAll("button").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          refresh();
+        });
+      });
+    });
+    bar.querySelector("[data-save-discard]").addEventListener("click", function () {
+      // Re-render from the backend so discarded values are the real ones.
+      navigate(state.currentModule);
+    });
+    bar.querySelector("[data-save-apply]").addEventListener("click", function () {
+      var btn = bar.querySelector("[data-save-apply]");
+      btn.disabled = true; btn.textContent = "Saving...";
+      Promise.resolve(onSave(collectSettings(root))).then(function () {
+        initial = JSON.stringify(collectSettings(root));
+        refresh();
+      }).catch(function () { /* error already toasted; bar stays */ })
+        .then(function () { btn.disabled = false; btn.textContent = "Save changes"; });
+    });
+    return { refresh: refresh };
+  }
+  function listSectionHTML(title, rows, emptyMsg) {
+    return '<h3 class="pn-section-title">' + esc(title) + "</h3>" +
+      (rows && rows.length ? tableHTML(rows) : emptyHTML(emptyMsg));
+  }
+
+  var renderPanic = consoleModule("panic", "panic", "Panic Mode",
+    "One switch that locks the server down when something goes wrong.",
+    function (content, data, save) {
+      var cfg = sectionConfig(data, "panic");
+      var active = !!(data.active || cfg.active || cfg.enabled);
+      content.innerHTML =
+        moduleHeadHTML("Panic Mode", "One switch that locks the server down when something goes wrong.",
+          badge(active ? "Panic active" : "Panic off", !active)) +
+        '<div class="card" style="margin-bottom:14px"><h3>' + (active ? "Server is locked down" : "Server is running normally") + "</h3>" +
+        '<p class="pn-muted">' + (active
+          ? "Panic mode is active. Lift it when the server is safe again."
+          : "Activating panic mode applies the lockdown options below immediately.") + "</p>" +
+        '<p style="margin-top:14px"><button type="button" class="btn ' + (active ? "btn-primary" : "btn-danger") +
+        ' btn-lg" id="panicToggle">' + (active ? "Lift panic mode" : "Activate panic mode") + "</button></p></div>" +
+        '<div class="card"><h3>Lockdown options</h3><div id="panicForm">' +
+        settingsFormHTML([
+          { key: "lock_channels", label: "Lock all channels", type: "toggle", help: "Members cannot send messages while panic is active." },
+          { key: "strip_dangerous_roles", label: "Strip dangerous roles", type: "toggle", help: "Temporarily remove Administrator / Manage roles from non-whitelisted members." },
+          { key: "pause_joins", label: "Pause new joins", type: "toggle", help: "New members are held at verification until panic lifts." },
+          { key: "notify_owner", label: "Notify owner", type: "toggle", help: "DM the server owner when panic is activated or lifted." },
+          { key: "alert_channel_id", label: "Alert channel ID", type: "text", placeholder: "Channel ID for panic alerts" },
+          { key: "reason", label: "Default reason", type: "text", placeholder: "Shown in the lockdown notice" }
+        ], cfg) + "</div></div>";
+      attachSaveBar(content, function (values) { return save(values, "Panic options saved."); });
+      $("panicToggle").addEventListener("click", function () {
+        var action = active ? "release" : "lockdown";
+        confirmDialog(active ? "Lift panic mode?" : "Activate panic mode?",
+          active ? "Channels and roles return to normal."
+                 : "This locks the server down immediately using the options below.",
+          active ? "Lift panic" : "Activate panic",
+          function () {
+            save(Object.assign({ action: action }, collectSettings(content)),
+              active ? "Panic mode lifted." : "Panic mode activated.")
+              .then(function () { if (stillOn("panic")) navigate("panic"); })
+              .catch(function () {});
+          }, !active);
+      });
+    });
+
+  var renderAntibetray = consoleModule("antibetray", "antibetray", "Anti-Betray",
+    "Watches trusted staff and bots for destructive actions — betrayal is caught like a raid.",
+    function (content, data, save) {
+      var cfg = sectionConfig(data, "antibetray");
+      var trusted = pickArray(data, ["trusted", "whitelist", "trusted_users"]);
+      content.innerHTML =
+        moduleHeadHTML("Anti-Betray", "Watches trusted staff and bots for destructive actions — betrayal is caught like a raid.") +
+        '<div class="card" style="margin-bottom:14px"><h3>Protection</h3><div id="abForm">' +
+        settingsFormHTML([
+          { key: "enabled", label: "Anti-Betray enabled", type: "toggle" },
+          { key: "watch_admins", label: "Watch administrators", type: "toggle", help: "Admins are monitored too — only the owner and whitelist are exempt." },
+          { key: "watch_bots", label: "Watch other bots", type: "toggle", help: "A compromised bot gets stopped the same way." },
+          { key: "threshold", label: "Destructive actions before response", type: "number", placeholder: "3" },
+          { key: "window_seconds", label: "Time window (seconds)", type: "number", placeholder: "60" },
+          { key: "action", label: "Response", type: "segmented",
+            options: [["alert", "Alert only"], ["strip_roles", "Strip roles"], ["ban", "Ban"]] },
+          { key: "alert_channel_id", label: "Alert channel ID", type: "text", placeholder: "Channel ID for betrayal alerts" }
+        ], cfg) + "</div></div>" +
+        '<div class="card"><h3>Trusted whitelist</h3>' +
+        '<p class="pn-muted">Whitelisted users are never flagged. Keep this list as small as possible.</p>' +
+        (trusted.length ? tableHTML(trusted) : emptyHTML("No trusted users returned by the bot.")) +
+        '<div class="pn-row" style="margin-top:14px"><input class="pn-input" id="abTrustId" placeholder="User ID to trust" style="flex:1 1 220px;width:auto">' +
+        '<button type="button" class="btn btn-primary" id="abTrustAdd">Add trusted</button></div></div>';
+      attachSaveBar(content, function (values) { return save(values, "Anti-Betray settings saved."); });
+      $("abTrustAdd").addEventListener("click", function () {
+        var id = $("abTrustId").value.trim();
+        if (!/^\d{5,25}$/.test(id)) { toast("Enter a valid Discord user ID.", true); return; }
+        confirmDialog("Trust this user?", "User " + id + " will be exempt from Anti-Betray checks.",
+          "Add trusted", function () {
+            save({ action: "add_trusted", user_id: id }, "Trusted user added.")
+              .then(function () { if (stillOn("antibetray")) navigate("antibetray"); })
+              .catch(function () {});
+          });
+      });
+    });
+
+  var renderImageblock = consoleModule("imageblock", "imageblock", "Image Block",
+    "Blocks unsafe, scam and invite images before members see them.",
+    function (content, data, save) {
+      var cfg = sectionConfig(data, "imageblock");
+      var blocked = pickArray(data, ["recent_blocked", "blocked", "recent"]);
+      content.innerHTML =
+        moduleHeadHTML("Image Block", "Blocks unsafe, scam and invite images before members see them.") +
+        '<div class="card"><h3>Scanning</h3><div id="ibForm">' +
+        settingsFormHTML([
+          { key: "enabled", label: "Image Block enabled", type: "toggle" },
+          { key: "scan_attachments", label: "Scan uploaded images", type: "toggle" },
+          { key: "scan_embeds", label: "Scan embed / link images", type: "toggle" },
+          { key: "block_nsfw", label: "Block NSFW images", type: "toggle" },
+          { key: "block_scam", label: "Block scam / fake-giveaway images", type: "toggle" },
+          { key: "block_invites", label: "Block invite QR / link images", type: "toggle" },
+          { key: "action", label: "When blocked", type: "segmented",
+            options: [["delete", "Delete"], ["warn", "Delete + warn"], ["timeout", "Delete + timeout"]] },
+          { key: "whitelist_channel_ids", label: "Whitelisted channel IDs", type: "textarea",
+            placeholder: "One channel ID per line — images there are not scanned" }
+        ], cfg) + "</div></div>" +
+        listSectionHTML("Recently blocked", blocked, "No blocked images reported yet.");
+      attachSaveBar(content, function (values) { return save(values, "Image Block settings saved."); });
+    });
+
+  var renderWarden = consoleModule("warden", "warden", "Warden",
+    "Always-on guard for raids, spam waves and fresh alt accounts.",
+    function (content, data, save) {
+      var cfg = sectionConfig(data, "warden");
+      content.innerHTML =
+        moduleHeadHTML("Warden", "Always-on guard for raids, spam waves and fresh alt accounts.") +
+        '<div class="card"><h3>Guard rules</h3><div id="wardenForm">' +
+        settingsFormHTML([
+          { key: "enabled", label: "Warden enabled", type: "toggle" },
+          { key: "anti_raid", label: "Anti-raid join detection", type: "toggle", help: "A burst of joins triggers slowmode and verification holds." },
+          { key: "anti_spam", label: "Anti-spam", type: "toggle", help: "Repeated messages and mention floods are removed." },
+          { key: "mention_limit", label: "Mention limit per message", type: "number", placeholder: "5" },
+          { key: "new_account_days", label: "Minimum account age (days)", type: "number", placeholder: "7" },
+          { key: "join_rate_limit", label: "Joins per minute before raid mode", type: "number", placeholder: "10" },
+          { key: "action", label: "Response", type: "segmented",
+            options: [["alert", "Alert only"], ["timeout", "Timeout"], ["kick", "Kick"], ["ban", "Ban"]] },
+          { key: "alert_channel_id", label: "Alert channel ID", type: "text", placeholder: "Channel ID for warden alerts" }
+        ], cfg) + "</div></div>";
+      attachSaveBar(content, function (values) { return save(values, "Warden settings saved."); });
+    });
+
+  var renderVoicehubs = consoleModule("voicehubs", "voicehubs", "Voice Hubs",
+    "Join-to-create voice channels that clean themselves up.",
+    function (content, data, save) {
+      var cfg = sectionConfig(data, "voicehubs");
+      var hubs = pickArray(data, ["hubs", "active_hubs", "channels"]);
+      content.innerHTML =
+        moduleHeadHTML("Voice Hubs", "Join-to-create voice channels that clean themselves up.") +
+        '<div class="card"><h3>Hub settings</h3><div id="vhForm">' +
+        settingsFormHTML([
+          { key: "enabled", label: "Voice Hubs enabled", type: "toggle" },
+          { key: "hub_channel_id", label: "Hub channel ID", type: "text", placeholder: "Voice channel members join to create their own" },
+          { key: "category_id", label: "Category ID", type: "text", placeholder: "Category where created channels live" },
+          { key: "name_template", label: "Channel name template", type: "text", placeholder: "{user}'s lounge" },
+          { key: "user_limit", label: "Default user limit (0 = unlimited)", type: "number", placeholder: "0" },
+          { key: "auto_delete", label: "Delete when empty", type: "toggle" },
+          { key: "owner_controls", label: "Owner can lock / rename", type: "toggle" }
+        ], cfg) + "</div></div>" +
+        listSectionHTML("Active hubs", hubs, "No active voice hubs right now.");
+      attachSaveBar(content, function (values) { return save(values, "Voice Hub settings saved."); });
+    });
+
+  var renderServerlog = consoleModule("serverlog", "serverlog", "Server Log",
+    "Every important server event, written to one channel and listed here.",
+    function (content, data, save) {
+      var cfg = sectionConfig(data, "serverlog");
+      var events = isObj(cfg.events) ? cfg.events : cfg;
+      var entries = pickArray(data, ["entries", "logs", "recent"]);
+      var eventFields = [
+        ["message_delete", "Message deleted"], ["message_edit", "Message edited"],
+        ["member_join", "Member joined"], ["member_leave", "Member left"],
+        ["member_ban", "Member banned"], ["role_update", "Roles changed"],
+        ["channel_update", "Channels changed"], ["voice_update", "Voice activity"]
+      ].map(function (e) { return { key: "event_" + e[0], label: e[1], type: "toggle" }; });
+      var flat = Object.assign({}, cfg);
+      eventFields.forEach(function (f) {
+        var raw = f.key.replace(/^event_/, "");
+        if (flat[f.key] === undefined) flat[f.key] = events[raw];
+      });
+      content.innerHTML =
+        moduleHeadHTML("Server Log", "Every important server event, written to one channel and listed here.") +
+        '<div class="card"><h3>Logging</h3><div id="slForm">' +
+        settingsFormHTML([
+          { key: "enabled", label: "Server Log enabled", type: "toggle" },
+          { key: "log_channel_id", label: "Log channel ID", type: "text", placeholder: "Channel ID where logs are posted" }
+        ].concat(eventFields), flat) + "</div></div>" +
+        listSectionHTML("Recent entries", entries, "No log entries returned yet.");
+      attachSaveBar(content, function (values) {
+        var ev = {};
+        Object.keys(values).forEach(function (k) {
+          if (k.indexOf("event_") === 0) { ev[k.replace(/^event_/, "")] = values[k]; delete values[k]; }
+        });
+        values.events = ev;
+        return save(values, "Server Log settings saved.");
+      });
+    });
+
+  var renderPremium = consoleModule("premium", "premium", "Premium",
+    "Plan status and premium features for this server.",
+    function (content, data, save) {
+      var cfg = sectionConfig(data, "premium");
+      var plan = cfg.plan || cfg.tier || (cfg.active ? "Premium" : "Free");
+      var active = !!(cfg.active || cfg.premium || /premium|pro/i.test(String(plan)));
+      var features = pickArray(data, ["features", "perks"]);
+      var featureList = features.length ? features
+        : ["Panic Mode and Anti-Betray protection", "Image Block scanning", "Containers message builder",
+           "Voice Hubs", "Server Log history", "Priority support"];
+      content.innerHTML =
+        '<div class="premium-hero"><span class="plan-state">' + icon("premium") + " " +
+        esc(active ? plan + " active" : "Free plan") + "</span>" +
+        "<h3>" + (active ? "Premium is on for this server" : "Unlock the full console") + "</h3>" +
+        "<p>" + (cfg.expires_at ? "Current plan renews / expires " + esc(fmtDate(cfg.expires_at)) + ". " : "") +
+        (active ? "Every premium module in the sidebar is available."
+                : "Premium unlocks the protection and builder modules marked New in the sidebar.") + "</p></div>" +
+        '<div class="pn-grid"><div class="card"><h3>Included</h3><ul style="padding-left:20px;color:var(--secondary);line-height:1.9;margin:0">' +
+        featureList.map(function (f) {
+          return "<li>" + esc(isObj(f) ? (f.name || f.title || cellText(f)) : f) + "</li>";
+        }).join("") + "</ul></div>" +
+        '<div class="card"><h3>Redeem a code</h3>' +
+        '<p class="pn-muted">Have a premium code from the bot owner? Redeem it here — it applies to this server.</p>' +
+        '<div class="pn-field"><label for="premiumCode">Premium code</label>' +
+        '<input class="pn-input" id="premiumCode" placeholder="XXXX-XXXX-XXXX" autocomplete="off"></div>' +
+        '<button type="button" class="btn btn-primary" id="premiumRedeem">Redeem code</button>' +
+        (cfg.checkout_url && /^https:\/\//.test(cfg.checkout_url)
+          ? '<p style="margin-top:12px"><a class="btn btn-ghost" target="_blank" rel="noopener" href="' +
+            esc(cfg.checkout_url) + '">Get Premium</a></p>'
+          : '<p class="pn-muted" style="margin-top:12px">Premium is granted by the bot owner — ask in the support Discord.</p>') +
+        "</div></div>";
+      $("premiumRedeem").addEventListener("click", function () {
+        var code = $("premiumCode").value.trim();
+        if (!code) { toast("Enter a premium code first.", true); return; }
+        var btn = $("premiumRedeem");
+        btn.disabled = true; btn.textContent = "Redeeming...";
+        save({ action: "redeem", code: code }, "Premium code redeemed.")
+          .then(function () { if (stillOn("premium")) navigate("premium"); })
+          .catch(function () { btn.disabled = false; btn.textContent = "Redeem code"; });
+      });
+    });
+
+  // Containers: Discord Components V2 style message builder. The builder
+  // and preview are client-side; save/send go through the console section.
+  // If the backend is not up yet the builder still previews and copies,
+  // with Save/Send clearly disabled — no fake success.
+  function renderContainers(content) {
+    return apiGet(consolePath("containers")).then(function (data) {
+      if (!stillOn("containers")) return;
+      drawContainers(content, isObj(data) ? data : {}, true);
+    }).catch(function (err) {
+      if (!stillOn("containers")) return;
+      drawContainers(content, {}, false, err.message);
+    });
+  }
+  function drawContainers(content, data, connected, errMsg) {
+    var saved = pickArray(data, ["containers", "templates", "saved"]);
+    var blocks = [{ type: "heading", text: "Welcome to Petalnodes" },
+                  { type: "text", text: "Pick a plan below, or open a ticket and we will help you choose." },
+                  { type: "button", label: "Open a ticket", style: "pink" }];
+    var accent = (sectionConfig(data, "containers").accent_color) || "#E85D8A";
+    content.innerHTML =
+      moduleHeadHTML("Containers", "Build rich Discord messages from blocks, preview them live, then save or send.",
+        connected ? badge("Connected", true) : badge("Not connected yet", false)) +
+      (connected ? "" :
+        '<div class="card" style="margin-bottom:14px;border-style:dashed"><strong>Not connected yet.</strong> ' +
+        '<span class="pn-muted">The bot backend (<code>GET ' + esc(consolePath("containers")) + "</code>) did not respond" +
+        (errMsg ? " (" + esc(errMsg) + ")" : "") +
+        ". You can still build, preview and copy the JSON — Save and Send unlock when the backend is live.</span> " +
+        '<button type="button" class="btn btn-ghost btn-sm" data-retry="containers">Retry</button></div>') +
+      '<div class="builder-grid"><div class="card"><h3>Message blocks</h3>' +
+      '<div class="pn-field"><label for="contName">Container name</label>' +
+      '<input class="pn-input" id="contName" placeholder="e.g. Welcome panel"></div>' +
+      '<div class="pn-field"><label for="contAccent">Accent colour</label>' +
+      '<input class="pn-input" id="contAccent" type="color" value="' + esc(/^#[0-9a-f]{6}$/i.test(accent) ? accent : "#E85D8A") + '" style="height:48px;padding:6px"></div>' +
+      '<div id="contBlocks"></div>' +
+      '<div class="pn-row" style="margin-top:6px">' +
+      ["heading", "text", "field", "image", "separator", "button"].map(function (t) {
+        return '<button type="button" class="btn btn-ghost btn-sm" data-add-block="' + t + '">+ ' +
+          t.charAt(0).toUpperCase() + t.slice(1) + "</button>";
+      }).join("") + "</div>" +
+      '<div class="pn-field" style="margin-top:16px"><label for="contChannel">Send to channel ID</label>' +
+      '<input class="pn-input" id="contChannel" placeholder="Channel ID"></div>' +
+      '<div class="pn-row"><button type="button" class="btn btn-primary" id="contSave"' +
+      (connected ? "" : ' disabled title="Backend not connected yet"') + ">Save container</button>" +
+      '<button type="button" class="btn btn-ghost" id="contSend"' +
+      (connected ? "" : ' disabled title="Backend not connected yet"') + ">Send to channel</button>" +
+      '<button type="button" class="btn btn-ghost" id="contCopy">Copy JSON</button></div></div>' +
+      '<div><h3 class="pn-section-title" style="margin-top:0">Live preview</h3>' +
+      '<div class="discord-preview" id="contPreview"></div>' +
+      (saved.length ? listSectionHTML("Saved containers", saved, "") : "") +
+      "</div></div>";
+    bindRetry(content);
+
+    function blockEditor(block, i) {
+      var head = '<div class="block-row-head"><strong>' + esc(block.type) + "</strong>" +
+        '<button type="button" class="btn btn-ghost btn-sm" data-block-up="' + i + '" aria-label="Move up">Up</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-block-down="' + i + '" aria-label="Move down">Down</button>' +
+        '<button type="button" class="btn btn-danger btn-sm" data-block-del="' + i + '">Remove</button></div>';
+      var body = "";
+      if (block.type === "heading" || block.type === "text") {
+        body = '<textarea class="pn-input" rows="2" data-block-text="' + i + '" placeholder="Text">' + esc(block.text || "") + "</textarea>";
+      } else if (block.type === "field") {
+        body = '<input class="pn-input" data-block-name="' + i + '" placeholder="Field name" value="' + esc(block.name || "") + '" style="margin-bottom:8px">' +
+          '<textarea class="pn-input" rows="2" data-block-text="' + i + '" placeholder="Field value">' + esc(block.text || "") + "</textarea>";
+      } else if (block.type === "image") {
+        body = '<input class="pn-input" data-block-url="' + i + '" placeholder="https:// image URL" value="' + esc(block.url || "") + '">';
+      } else if (block.type === "button") {
+        body = '<input class="pn-input" data-block-label="' + i + '" placeholder="Button label" value="' + esc(block.label || "") + '" style="margin-bottom:8px">' +
+          '<div class="segmented" data-block-style="' + i + '">' +
+          [["pink", "Pink"], ["gray", "Gray"]].map(function (o) {
+            return '<button type="button" data-seg-value="' + o[0] + '"' +
+              ((block.style || "gray") === o[0] ? ' class="active"' : "") + ">" + o[1] + "</button>";
+          }).join("") + "</div>";
+      } else body = '<p class="pn-muted" style="margin:0">A divider line in the message.</p>';
+      return '<div class="block-row">' + head + body + "</div>";
+    }
+    function drawBlocks() {
+      var wrap = $("contBlocks");
+      wrap.innerHTML = blocks.length ? blocks.map(blockEditor).join("")
+        : emptyHTML("No blocks yet — add a heading or text block to start.");
+      wrap.querySelectorAll("[data-block-text]").forEach(function (el) {
+        el.addEventListener("input", function () { blocks[Number(el.getAttribute("data-block-text"))].text = el.value; drawPreview(); });
+      });
+      wrap.querySelectorAll("[data-block-name]").forEach(function (el) {
+        el.addEventListener("input", function () { blocks[Number(el.getAttribute("data-block-name"))].name = el.value; drawPreview(); });
+      });
+      wrap.querySelectorAll("[data-block-url]").forEach(function (el) {
+        el.addEventListener("input", function () { blocks[Number(el.getAttribute("data-block-url"))].url = el.value; drawPreview(); });
+      });
+      wrap.querySelectorAll("[data-block-label]").forEach(function (el) {
+        el.addEventListener("input", function () { blocks[Number(el.getAttribute("data-block-label"))].label = el.value; drawPreview(); });
+      });
+      wrap.querySelectorAll("[data-block-style]").forEach(function (seg) {
+        seg.querySelectorAll("button").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            blocks[Number(seg.getAttribute("data-block-style"))].style = btn.getAttribute("data-seg-value");
+            drawBlocks(); drawPreview();
+          });
+        });
+      });
+      wrap.querySelectorAll("[data-block-del]").forEach(function (btn) {
+        btn.addEventListener("click", function () { blocks.splice(Number(btn.getAttribute("data-block-del")), 1); drawBlocks(); drawPreview(); });
+      });
+      wrap.querySelectorAll("[data-block-up]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var i = Number(btn.getAttribute("data-block-up"));
+          if (i > 0) { var t = blocks[i - 1]; blocks[i - 1] = blocks[i]; blocks[i] = t; drawBlocks(); drawPreview(); }
+        });
+      });
+      wrap.querySelectorAll("[data-block-down]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var i = Number(btn.getAttribute("data-block-down"));
+          if (i < blocks.length - 1) { var t = blocks[i + 1]; blocks[i + 1] = blocks[i]; blocks[i] = t; drawBlocks(); drawPreview(); }
+        });
+      });
+    }
+    function containerJSON() {
+      return { name: $("contName").value.trim() || "Untitled container",
+               accent_color: $("contAccent").value, blocks: blocks };
+    }
+    function drawPreview() {
+      var inner = blocks.map(function (b) {
+        if (b.type === "heading") return "<h4>" + esc(b.text || "Heading") + "</h4>";
+        if (b.type === "text") return "<p>" + esc(b.text || "") + "</p>";
+        if (b.type === "field") return '<div class="discord-field"><strong>' + esc(b.name || "Field") +
+          "</strong>" + esc(b.text || "") + "</div>";
+        if (b.type === "image") return /^https:\/\//.test(b.url || "")
+          ? '<img src="' + esc(b.url) + '" alt="">' : '<p style="color:#949BA4">[image]</p>';
+        if (b.type === "separator") return '<hr class="discord-sep">';
+        if (b.type === "button") return '<span class="discord-btn' + (b.style === "pink" ? " discord-btn--pink" : "") +
+          '">' + esc(b.label || "Button") + "</span>";
+        return "";
+      }).join("");
+      $("contPreview").innerHTML = '<div class="discord-msg"><span class="discord-avatar">P</span><div style="flex:1;min-width:0">' +
+        '<span class="discord-name">Petalnodes</span><span class="discord-bot-tag">BOT</span>' +
+        '<span class="discord-time">Today at ' + new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) + "</span>" +
+        '<div class="discord-container" style="border-left-color:' + esc($("contAccent").value) + '">' +
+        (inner || '<p style="color:#949BA4">Your message preview appears here.</p>') + "</div></div></div>";
+    }
+    content.querySelectorAll("[data-add-block]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var t = btn.getAttribute("data-add-block");
+        blocks.push(t === "button" ? { type: t, label: "Button", style: "gray" }
+          : t === "image" ? { type: t, url: "" }
+          : t === "field" ? { type: t, name: "", text: "" }
+          : { type: t, text: "" });
+        drawBlocks(); drawPreview();
+      });
+    });
+    $("contAccent").addEventListener("input", drawPreview);
+    $("contCopy").addEventListener("click", function () {
+      copyText(JSON.stringify(containerJSON(), null, 2), "Container JSON copied.");
+    });
+    if (connected) {
+      $("contSave").addEventListener("click", function () {
+        postToast(consolePath("containers"), { action: "save", container: containerJSON() },
+          "Container saved.").catch(function () {});
+      });
+      $("contSend").addEventListener("click", function () {
+        var channelId = $("contChannel").value.trim();
+        if (!/^\d{5,25}$/.test(channelId)) { toast("Enter a valid channel ID to send to.", true); return; }
+        confirmDialog("Send this container?", "It will be posted by the bot in channel " + channelId + ".",
+          "Send", function () {
+            postToast(consolePath("containers"),
+              { action: "send", channel_id: channelId, container: containerJSON() },
+              "Container sent.").catch(function () {});
+          });
+      });
+    }
+    drawBlocks(); drawPreview();
+  }
+
   var RENDERERS = {
     overview: renderOverview,
     bot: renderBot,
@@ -1572,7 +2860,15 @@
     automations: genericModule("automations", "/api/automations", ["automations", "items", "faq"], "No automations configured yet.", true),
     backups: renderBackups,
     ai: renderAI,
-    settings: renderSettings
+    settings: renderSettings,
+    panic: renderPanic,
+    antibetray: renderAntibetray,
+    imageblock: renderImageblock,
+    warden: renderWarden,
+    containers: renderContainers,
+    voicehubs: renderVoicehubs,
+    serverlog: renderServerlog,
+    premium: renderPremium
   };
 
   // --------------------------------------------------------- command palette
@@ -1580,7 +2876,8 @@
     var input = $("paletteInput");
     var q = input ? input.value.trim().toLowerCase() : "";
     return MODULES.filter(function (m) {
-      return !q || m[1].toLowerCase().indexOf(q) !== -1 || m[0].indexOf(q) !== -1;
+      return !q || m[1].toLowerCase().indexOf(q) !== -1 || m[0].indexOf(q) !== -1 ||
+        moduleGroupOf(m[0]).toLowerCase().indexOf(q) !== -1;
     });
   }
   function drawPalette() {
@@ -1588,10 +2885,17 @@
     if (!list) return;
     var matches = paletteMatches();
     if (state.paletteIndex >= matches.length) state.paletteIndex = Math.max(0, matches.length - 1);
-    list.innerHTML = matches.length ? matches.map(function (m, i) {
-      return '<button type="button" class="pn-palette-item' + (i === state.paletteIndex ? " active" : "") +
-        '" data-palette-module="' + esc(m[0]) + '">' + esc(m[1]) + "</button>";
-    }).join("") : emptyHTML("No module matches your search.");
+    var html = "", lastGroup = "";
+    matches.forEach(function (m, i) {
+      var group = moduleGroupOf(m[0]);
+      if (group !== lastGroup) {
+        html += '<li class="palette-group-label">' + esc(group) + "</li>";
+        lastGroup = group;
+      }
+      html += '<li><button type="button" class="pn-palette-item' + (i === state.paletteIndex ? " active" : "") +
+        '" data-palette-module="' + esc(m[0]) + '">' + icon(m[0]) + "<span>" + esc(m[1]) + "</span></button></li>";
+    });
+    list.innerHTML = matches.length ? html : emptyHTML("No module matches your search.");
     list.querySelectorAll("[data-palette-module]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         closePalette();
@@ -1636,6 +2940,13 @@
 
     renderPublicStatic();
     loadPublicStats();
+    startClock();
+    // Refresh live stats every 30s while the public page is visible, so the
+    // console panel, ticker and latency sparkline stay real.
+    setInterval(function () {
+      var pub = $("publicView");
+      if (pub && !pub.hidden && !document.hidden) loadPublicStats();
+    }, 30000);
     checkSession();
     routeFromHash();
     var navLogout = $("navLogout");
@@ -1664,6 +2975,39 @@
       if (sidebar) sidebar.classList.toggle("open");
     });
 
+    // Public shell: menu sheet + mobile bottom nav.
+    ["menuBtnPublic", "mobileMenuBtn"].forEach(function (id) {
+      var btn = $(id);
+      if (btn) btn.addEventListener("click", function () { openSheet("menuSheet"); });
+    });
+    var menuClose = $("menuSheetClose");
+    if (menuClose) menuClose.addEventListener("click", function () { closeSheet("menuSheet"); });
+    document.querySelectorAll("#menuSheet a").forEach(function (a) {
+      a.addEventListener("click", function () { closeSheet("menuSheet"); });
+    });
+
+    // Console shell: modules sheet, bottom bar, server switcher.
+    var modulesBtn = $("consoleModulesBtn");
+    if (modulesBtn) modulesBtn.addEventListener("click", function () {
+      if (!document.querySelector("[data-sheet-module]")) buildNav();
+      openSheet("modulesSheet");
+    });
+    var modulesClose = $("modulesSheetClose");
+    if (modulesClose) modulesClose.addEventListener("click", function () { closeSheet("modulesSheet"); });
+    var consoleSearch = $("consoleSearchBtn");
+    if (consoleSearch) consoleSearch.addEventListener("click", openPalette);
+    document.querySelectorAll("[data-console-nav]").forEach(function (btn) {
+      btn.addEventListener("click", function () { navigate(btn.getAttribute("data-console-nav")); });
+    });
+    var switcher = $("serverSwitcher");
+    if (switcher) switcher.addEventListener("click", function () { window.location.hash = "servers"; });
+
+    // Shared dialog.
+    var dlg = $("pnDialog");
+    if (dlg) dlg.addEventListener("click", function (e) { if (e.target === dlg) closeDialog(); });
+    var dlgClose = $("pnDialogClose");
+    if (dlgClose) dlgClose.addEventListener("click", closeDialog);
+
     var backToTop = $("backToTop");
     if (backToTop) {
       show(backToTop, false);
@@ -1684,6 +3028,14 @@
         nav.querySelectorAll("[data-module]").forEach(function (btn) {
           var match = !q || btn.textContent.toLowerCase().indexOf(q) !== -1;
           btn.style.display = match ? "" : "none";
+        });
+        nav.querySelectorAll(".side-group-label").forEach(function (label) {
+          var el = label.nextElementSibling, any = false;
+          while (el && !el.classList.contains("side-group-label")) {
+            if (el.style.display !== "none") any = true;
+            el = el.nextElementSibling;
+          }
+          label.style.display = any ? "" : "none";
         });
       });
       globalSearch.addEventListener("keydown", function (e) {
@@ -1740,8 +3092,12 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (paletteOpen()) closePalette(); else openPalette();
-      } else if (e.key === "Escape" && paletteOpen()) {
-        closePalette();
+      } else if (e.key === "Escape") {
+        if (paletteOpen()) closePalette();
+        closeDialog();
+        closeAllSheets();
+        var sidebarEl = $("sidebar");
+        if (sidebarEl) sidebarEl.classList.remove("open");
       }
     });
   }
