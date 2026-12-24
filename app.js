@@ -3490,6 +3490,111 @@
     });
   }
 
+  // ---------------------------------------------------------- leveling
+  function renderLeveling(content) {
+    return apiGet("/api/leveling").then(function (d) {
+      if (!stillOn("leveling")) return;
+      d = isObj(d) ? d : {};
+      var channels = Array.isArray(d.channels) ? d.channels : [];
+      var opts = '<option value="">Not set — announcements paused</option>' +
+        channels.map(function (c) {
+          return '<option value="' + esc(c.id) + '"' +
+            (String(c.id) === String(d.level_channel_id || "") ? " selected" : "") +
+            ">#" + esc(c.name) + "</option>";
+        }).join("");
+      var top = pickArray(d, ["top"]);
+      content.innerHTML = moduleHeadHTML("Leveling",
+          "XP, ranks and level roles. Level-up messages go only to the level channel — never into chat.") +
+        '<div class="stat-grid" style="margin-bottom:14px">' +
+        statCard("Leveling", d.enabled ? "On" : "Off") +
+        statCard("XP cooldown", fmtNum(d.cooldown || 60) + "s") +
+        statCard("Level channel", d.level_channel_name ? "#" + d.level_channel_name : "Not set") +
+        "</div>" +
+        '<div class="card"><h3>Level-up channel</h3>' +
+        '<p class="pn-muted">Choose where level-up announcements are posted. ' +
+        "Chat channels stay clean; if no channel is set, announcements are skipped.</p>" +
+        '<div class="pn-row"><select class="pn-input" id="levelChannelSelect" style="flex:1 1 220px;width:auto">' +
+        opts + '</select>' +
+        '<button type="button" class="btn btn-primary" id="levelChannelSave">Save channel</button></div></div>' +
+        '<h3 class="pn-section-title">Leaderboard</h3>' +
+        (top.length ? tableHTML(top) : emptyHTML("No leveling data yet.")) +
+        (Array.isArray(d.level_roles) && d.level_roles.length
+          ? '<h3 class="pn-section-title">Level roles</h3>' + tableHTML(d.level_roles) : "");
+      $("levelChannelSave").addEventListener("click", function () {
+        postToast("/api/config/leveling",
+          { channel_id: $("levelChannelSelect").value },
+          "Level channel saved.").then(function () { renderLeveling(content); })
+          .catch(function () {});
+      });
+    });
+  }
+
+  // ---------------------------------------------------------- analytics
+  function barChartHTML(title, series, note) {
+    var pts = (Array.isArray(series) ? series : []).filter(function (p) { return p && p.date; });
+    var vals = pts.map(function (p) { return typeof p.value === "number" ? p.value : null; });
+    var known = vals.filter(function (v) { return v !== null; });
+    if (!known.length) {
+      return '<div class="card"><h3>' + esc(title) + '</h3>' +
+        '<p class="pn-muted">No recorded data yet — this chart fills in as the bot records real activity.</p></div>';
+    }
+    var max = Math.max.apply(null, known.concat([1]));
+    var W = 560, H = 150, pad = 8, bw = (W - pad * 2) / pts.length;
+    var bars = pts.map(function (p, i) {
+      if (typeof p.value !== "number") return "";
+      var h = Math.max(2, (p.value / max) * (H - 34));
+      var x = pad + i * bw + 2, y = H - 22 - h;
+      return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' +
+        Math.max(2, bw - 4).toFixed(1) + '" height="' + h.toFixed(1) +
+        '" rx="3" fill="var(--accent)" opacity="0.85"><title>' +
+        esc(p.date) + ": " + esc(fmtNum(p.value)) + "</title></rect>";
+    }).join("");
+    var labels = pts.map(function (p, i) {
+      if (i % 2 && i !== pts.length - 1) return "";
+      return '<text x="' + (pad + i * bw + bw / 2).toFixed(1) + '" y="' + (H - 6) +
+        '" text-anchor="middle" font-size="9" fill="var(--muted)">' +
+        esc(String(p.date).slice(5)) + "</text>";
+    }).join("");
+    return '<div class="card pn-chart-card"><h3>' + esc(title) + "</h3>" +
+      (note ? '<p class="pn-muted">' + esc(note) + "</p>" : "") +
+      '<svg class="pn-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+      esc(title) + ' chart"><line x1="' + pad + '" y1="' + (H - 22) + '" x2="' + (W - pad) +
+      '" y2="' + (H - 22) + '" stroke="var(--line)" stroke-width="1"/>' + bars + labels + "</svg>" +
+      '<p class="pn-muted" style="font-size:.8rem">Peak: ' + esc(fmtNum(max)) +
+      " · last 14 days · real recorded data only</p></div>";
+  }
+
+  function renderAnalytics(content) {
+    return apiGet("/api/analytics").then(function (d) {
+      if (!stillOn("analytics")) return;
+      d = isObj(d) ? d : {};
+      var series = isObj(d.series) ? d.series : {};
+      var html = moduleHeadHTML("Analytics",
+        "Real activity recorded by the bot — members, commands, messages, joins and tickets.");
+      html += '<div class="stat-grid" style="margin-bottom:14px">' +
+        statCard("Members", fmtNum(d.members)) +
+        statCard("Commands executed", fmtNum(d.commands_executed)) +
+        statCard("Messages tracked", fmtNum(d.messages_total)) +
+        statCard("Tickets", fmtNum(d.tickets_total)) + "</div>";
+      html += '<div class="pn-chart-grid">' +
+        barChartHTML("Members", series.members, "Daily member count snapshot.") +
+        barChartHTML("Commands per day", series.commands) +
+        barChartHTML("Messages per day", series.messages) +
+        barChartHTML("Joins per day", series.joins) +
+        barChartHTML("Tickets per day", series.tickets) +
+        "</div>";
+      var top = pickArray(d, ["top_commands"]);
+      if (top.length) {
+        html += '<h3 class="pn-section-title">Top commands</h3>' + tableHTML(top);
+      }
+      var chatters = pickArray(d, ["top_chatters"]);
+      if (chatters.length) {
+        html += '<h3 class="pn-section-title">Top chatters</h3>' + tableHTML(chatters);
+      }
+      content.innerHTML = html;
+    });
+  }
+
   var RENDERERS = {
     profile: renderServerProfile,
     overview: renderOverview,
@@ -3503,11 +3608,11 @@
     security: renderSecurity,
     automod: renderAutomod,
     roles: renderRoles,
-    leveling: genericModule("leveling", "/api/leveling", ["leaderboard", "top", "users", "levels"], "No leveling data yet.", true),
+    leveling: renderLeveling,
     giveaways: genericModule("giveaways", "/api/giveaways", ["giveaways", "active"], "No giveaways found.", false),
     suggestions: genericModule("suggestions", "/api/suggestions", ["suggestions"], "No suggestions yet.", true),
     logs: genericModule("logs", "/api/logs", ["logs", "entries", "events"], "No log entries yet.", true),
-    analytics: genericModule("analytics", "/api/analytics", ["daily", "series", "history", "top_commands", "commands"], "No analytics data yet.", false),
+    analytics: renderAnalytics,
     economy: genericModule("economy", "/api/economy", ["leaderboard", "top", "users", "balances"], "No economy data yet.", true),
     automations: genericModule("automations", "/api/automations", ["automations", "items", "faq"], "No automations configured yet.", true),
     backups: renderBackups,

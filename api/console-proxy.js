@@ -18,7 +18,7 @@ const GET_PATHS = new Set([
 const POST_PATHS = new Set([
   "/api/config/welcome", "/api/config/antinuke", "/api/config/extraowners",
   "/api/config/automod",
-  "/api/config/captcha", "/api/config/raidmode", "/api/config/autorole", "/api/plans",
+  "/api/config/captcha", "/api/config/raidmode", "/api/config/autorole", "/api/config/leveling", "/api/plans",
   "/api/announce", "/api/setup", "/api/panel", "/api/commands/toggle",
   "/api/features", "/api/tickets/action", "/api/moderation/action",
   "/api/embed/send", "/api/welcome/test", "/api/music/control", "/api/serverpage"
