@@ -85,7 +85,16 @@
       ".pn-toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0}",
       ".pn-section-title{margin:22px 0 12px}",
       ".pn-palette-item{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:10px 12px;border-radius:8px;cursor:pointer}",
-      ".pn-palette-item.active,.pn-palette-item:hover{background:rgba(232,93,138,.15)}"
+      ".pn-palette-item.active,.pn-palette-item:hover{background:rgba(232,93,138,.15)}",
+      ".music-np{display:flex;gap:14px;align-items:center;flex-wrap:wrap}",
+      ".music-art{width:76px;height:76px;border-radius:14px;object-fit:cover;background:var(--soft-pink,#FBE7EF);display:flex;align-items:center;justify-content:center;color:var(--pink-ink,#B44A74);flex:0 0 auto}",
+      ".music-art svg{width:34px;height:34px}",
+      ".music-progress{height:8px;border-radius:99px;background:rgba(232,93,138,.16);overflow:hidden;margin-top:10px}",
+      ".music-progress>span{display:block;height:100%;background:linear-gradient(90deg,#F4A6C1,#E57FA6);border-radius:99px}",
+      ".music-queue-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line,#EBDCC8)}",
+      ".music-queue-main{min-width:0;flex:1}",
+      ".music-queue-title{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      "input[type=range].music-volume{accent-color:#E57FA6;flex:1 1 160px;min-width:140px}"
     ].join("\n");
     document.head.appendChild(s);
   }
@@ -162,6 +171,7 @@
     warden: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
     containers: '<path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
     voicehubs: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    music: '<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
     serverlog: '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="1.4"/>',
     check: '<path d="m4.5 12.5 5 5 10-11"/>',
     plug: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v5"/>',
@@ -331,7 +341,7 @@
     ["Leveling and Economy", "!rank !leveltop !balance !daily !weekly !work !pay !shop !inventory !baltop"],
     ["Giveaways and Fun", "!gstart !gend !greroll !poll !confess !suggest !counting !starboard !birthday"],
     ["Utility", "!userinfo !serverinfo !avatar !ping !remind !analytics !social !scheduleannounce !cc !serverbackup !help"],
-    ["Music", "!play !skip !queue !nowplaying !volume !loop !shuffle !leave"],
+    ["Music", "!join !play !skip !queue !nowplaying !volume !loop !shuffle !leave"],
     ["Owner", "!wipeall !testwelcome !backupdb !serverrestore !np"]
   ];
 
@@ -1408,7 +1418,7 @@
                  ["containers", "Containers", "New"], ["automations", "Automations"], ["ai", "AI"]]],
     ["Members", [["moderation", "Moderation"], ["roles", "Roles"], ["leveling", "Leveling"],
                  ["economy", "Economy"], ["giveaways", "Giveaways"], ["suggestions", "Suggestions"]]],
-    ["Voice", [["voicehubs", "Voice Hubs", "New"]]],
+    ["Voice", [["voicehubs", "Voice Hubs", "New"], ["music", "Music", "New"]]],
     ["Messages", [["commands", "Commands"], ["tickets", "Tickets"]]],
     ["Records", [["logs", "Logs"], ["serverlog", "Server Log", "New"],
                  ["analytics", "Analytics"], ["backups", "Backups"]]]
@@ -2757,6 +2767,167 @@
     drawBlocks(); drawPreview();
   }
 
+  // Music player: real state/controls via the console proxy
+  // (GET /api/music/state, POST /api/music/control). Play needs the
+  // logged-in admin to be in a voice channel — the bot joins theirs.
+  function fmtMs(ms) {
+    var total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    var h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60),
+        s = total % 60;
+    return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" +
+      String(s).padStart(2, "0");
+  }
+  function renderMusic(content) {
+    return apiGet("/api/music/state").then(function (data) {
+      if (!stillOn("music")) return;
+      drawMusic(content, isObj(data) ? data : {});
+    }).catch(function (err) {
+      if (!stillOn("music")) return;
+      content.innerHTML = moduleHeadHTML("Music",
+        "Play and control music in your voice channels.") +
+        emptyHTML(err.message || "Could not load the music player.", "music");
+      bindRetry(content);
+    });
+  }
+  function drawMusic(content, data) {
+    var head = moduleHeadHTML("Music",
+      "Play and control music in your voice channels. Soft volume " +
+      (data.default_volume || 60) + " by default (100 = normal).",
+      '<button type="button" class="btn btn-ghost" id="musicRefresh">Refresh</button>');
+    if (data.configured === false) {
+      var missing = Array.isArray(data.missing_env) ? data.missing_env : [];
+      content.innerHTML = head +
+        '<div class="not-connected"><span class="nc-icon">' + icon("music") + "</span>" +
+        "<h3>Music is not configured yet</h3>" +
+        "<p>" + esc(data.message ||
+          "Set AURALIS_API_BASE_URL and AURALIS_TOKEN in the bot .env, then restart the bot.") + "</p>" +
+        (missing.length
+          ? '<p class="pn-muted">Still missing: ' + missing.map(function (name) {
+              return "<code>" + esc(name) + "</code>";
+            }).join(" ") + "</p>"
+          : "") +
+        '<p style="margin-top:18px"><button type="button" class="btn btn-primary" data-retry="music">Retry connection</button></p></div>';
+      bindRetry(content);
+      var refreshBtn = $("musicRefresh");
+      if (refreshBtn) refreshBtn.addEventListener("click", function () { renderMusic(content); });
+      return;
+    }
+    var np = isObj(data.now_playing) ? data.now_playing : null;
+    var queue = Array.isArray(data.queue) ? data.queue : [];
+    var volume = typeof data.volume === "number" ? data.volume : null;
+    var sliderValue = volume === null ? (data.default_volume || 60)
+      : Math.max(0, Math.min(100, volume));
+    var loop = ["off", "track", "queue"].indexOf(data.loop) !== -1 ? data.loop : "off";
+    var channelName = data.voice_channel_name ||
+      (isObj(data.voice_channel) ? data.voice_channel.name : null);
+    var npHTML;
+    if (np) {
+      var pct = np.length_ms > 0
+        ? Math.max(0, Math.min(100, (np.position_ms || 0) / np.length_ms * 100)) : 0;
+      var art = np.artwork_url && /^https?:\/\//.test(np.artwork_url)
+        ? '<img class="music-art" src="' + esc(np.artwork_url) + '" alt="">'
+        : '<span class="music-art">' + icon("music") + "</span>";
+      var title = np.uri && /^https?:\/\//.test(np.uri)
+        ? '<a href="' + esc(np.uri) + '" target="_blank" rel="noopener">' + esc(np.title || "Unknown") + "</a>"
+        : esc(np.title || "Unknown");
+      npHTML = '<div class="music-np">' + art +
+        '<div style="flex:1 1 220px;min-width:0"><h3 style="margin:0 0 4px">' + title + "</h3>" +
+        '<p class="pn-muted" style="margin:0">' + esc(np.author || "Unknown artist") +
+        (data.paused ? " " + badge("Paused", false) : "") + "</p>" +
+        '<div class="music-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+        Math.round(pct) + '"><span style="width:' + pct + '%"></span></div>' +
+        '<p class="pn-muted" style="margin:6px 0 0">' + fmtMs(np.position_ms) +
+        " / " + fmtMs(np.length_ms) + "</p></div></div>";
+    } else {
+      npHTML = emptyHTML("Nothing is playing right now. Join a voice channel in Discord, then search below.");
+    }
+    function controlBtn(action, label, disabled, primary) {
+      return '<button type="button" class="btn ' + (primary ? "btn-primary" : "btn-ghost") +
+        '" data-music-action="' + action + '"' + (disabled ? " disabled" : "") + ">" + label + "</button>";
+    }
+    content.innerHTML = head +
+      '<div class="card" style="margin-bottom:14px"><div class="pn-row" style="justify-content:space-between">' +
+      "<h3 style=\"margin:0\">Now playing</h3>" +
+      badge(data.connected && channelName ? "In voice: " + channelName : "Not in voice",
+            !!(data.connected && channelName)) + "</div>" +
+      '<div style="margin-top:14px">' + npHTML + "</div>" +
+      '<div class="pn-row" style="margin-top:16px">' +
+      controlBtn(data.paused ? "resume" : "pause", data.paused ? "Resume" : "Pause", !np, true) +
+      controlBtn("skip", "Skip", !np) +
+      controlBtn("stop", "Stop", !np) +
+      controlBtn("shuffle", "Shuffle", !queue.length) +
+      controlBtn("clear", "Clear queue", !queue.length) +
+      controlBtn("leave", "Leave voice", !data.connected) +
+      "</div>" +
+      '<div class="pn-row" style="margin-top:16px"><label for="musicVolume"><strong>Volume</strong></label>' +
+      '<input type="range" class="music-volume" id="musicVolume" min="0" max="100" step="1" value="' +
+      sliderValue + '" aria-label="Volume">' +
+      '<span class="pn-muted" id="musicVolumeValue">' +
+      (volume === null ? sliderValue + " (default on join)" : volume) + "</span>" +
+      '<label for="musicLoop"><strong>Loop</strong></label>' +
+      '<select class="pn-input" id="musicLoop" style="width:auto;flex:0 1 160px">' +
+      [["off", "Off"], ["track", "This track"], ["queue", "Whole queue"]].map(function (o) {
+        return '<option value="' + o[0] + '"' + (loop === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+      }).join("") + "</select></div></div>" +
+      '<div class="card" style="margin-bottom:14px"><h3>Play a song</h3>' +
+      '<p class="pn-muted">Join a voice channel in Discord first — the bot joins your channel and queues the song.</p>' +
+      '<div class="pn-row"><input class="pn-input" id="musicQuery" type="search" ' +
+      'placeholder="Song name or YouTube / SoundCloud / Spotify link" style="flex:2 1 240px;width:auto">' +
+      '<button type="button" class="btn btn-primary" id="musicPlay">Play</button></div></div>' +
+      '<div class="card"><h3>Queue' + (queue.length ? " (" + queue.length + ")" : "") + "</h3>" +
+      (queue.length ? queue.map(function (t, i) {
+        return '<div class="music-queue-row"><div class="music-queue-main">' +
+          '<div class="music-queue-title">' + (i + 1) + ". " + esc(t.title || "Unknown") + "</div>" +
+          '<div class="pn-muted">' + esc(t.author || "Unknown artist") + " · " + fmtMs(t.length_ms) + "</div></div>" +
+          '<button type="button" class="btn btn-ghost btn-sm" data-music-remove="' + i +
+          '" aria-label="Remove ' + esc(t.title || "track") + ' from queue">Remove</button></div>';
+      }).join("") : emptyHTML("The queue is empty.")) + "</div>";
+
+    function control(body, successMsg) {
+      return postToast("/api/music/control", body, successMsg).then(function (res) {
+        if (!stillOn("music")) return;
+        if (res && isObj(res.state)) drawMusic(content, res.state);
+        else renderMusic(content);
+      }).catch(function () { /* error already toasted */ });
+    }
+    $("musicRefresh").addEventListener("click", function () { renderMusic(content); });
+    function play() {
+      var query = $("musicQuery").value.trim();
+      if (!query) { toast("Type a song name or link first.", true); return; }
+      var body = { action: "play", query: query };
+      var actorId = state.user && (state.user.id || state.user.uid);
+      if (actorId) body.actor_id = String(actorId);
+      control(body, "Added to queue.");
+    }
+    $("musicPlay").addEventListener("click", play);
+    $("musicQuery").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") play();
+    });
+    content.querySelectorAll("[data-music-action]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        control({ action: btn.getAttribute("data-music-action") }, "Done.");
+      });
+    });
+    content.querySelectorAll("[data-music-remove]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        control({ action: "remove", index: Number(btn.getAttribute("data-music-remove")) },
+          "Removed from queue.");
+      });
+    });
+    var volumeInput = $("musicVolume");
+    volumeInput.addEventListener("input", function () {
+      $("musicVolumeValue").textContent = volumeInput.value;
+    });
+    volumeInput.addEventListener("change", function () {
+      var value = Math.max(0, Math.min(100, Math.round(Number(volumeInput.value) || 0)));
+      volumeInput.value = value;
+      control({ action: "volume", value: value }, "Volume " + value + ".");
+    });
+    $("musicLoop").addEventListener("change", function () {
+      control({ action: "loop", mode: $("musicLoop").value }, "Loop updated.");
+    });
+  }
+
   function renderServerProfile(content) {
     var guild = state.currentGuild;
     if (!guild) { content.innerHTML = emptyHTML("Choose a server first."); return Promise.resolve(); }
@@ -2796,6 +2967,7 @@
     warden: renderWarden,
     containers: renderContainers,
     voicehubs: renderVoicehubs,
+    music: renderMusic,
     serverlog: renderServerlog
   };
 
