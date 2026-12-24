@@ -1,5 +1,5 @@
 // Petalnodes Bot Dashboard
-// Public landing page (live stats when available, static plans/features/
+// Public landing page about the bot (live stats when available, static features/
 // commands) plus a token-protected admin app with one module per sidebar item.
 // Every number shown in the admin app comes from the bot API; nothing is
 // invented, and every button is wired to a real action.
@@ -232,27 +232,6 @@
   }
 
   // ------------------------------------------------------------- public page
-  var STATIC_PLANS = [
-    { group: "Minecraft", name: "Seed", spec: "2 GB RAM", price: "Rs 59/month" },
-    { group: "Minecraft", name: "Sprout", spec: "4 GB RAM", price: "Rs 99/month" },
-    { group: "Minecraft", name: "Sapling", spec: "8 GB RAM", price: "Rs 169/month" },
-    { group: "Minecraft", name: "Blossom", spec: "12 GB RAM", price: "Rs 239/month" },
-    { group: "Minecraft", name: "Sakura", spec: "24 GB RAM", price: "Rs 449/month" },
-    { group: "Free Minecraft (invites)", name: "6 invites", spec: "5 GB RAM", price: "Free" },
-    { group: "Free Minecraft (invites)", name: "8 invites", spec: "8 GB RAM", price: "Free" },
-    { group: "Free Minecraft (invites)", name: "12 invites", spec: "11 GB RAM", price: "Free" },
-    { group: "Free Minecraft (invites)", name: "16 invites", spec: "15 GB RAM", price: "Free" },
-    { group: "Free Minecraft (invites)", name: "20 invites", spec: "19 GB RAM", price: "Free" },
-    { group: "Free Minecraft (invites)", name: "30 invites", spec: "25 GB RAM", price: "Free" },
-    { group: "VPS", name: "Root", spec: "4 GB RAM", price: "Rs 299/month" },
-    { group: "VPS", name: "Branch", spec: "8 GB RAM", price: "Rs 549/month" },
-    { group: "VPS", name: "Canopy", spec: "16 GB RAM", price: "Rs 999/month" },
-    { group: "VPS", name: "Evergrove", spec: "32 GB RAM", price: "Rs 1,799/month" },
-    { group: "Bot Hosting", name: "Petal", spec: "512 MB RAM", price: "Rs 39/month" },
-    { group: "Bot Hosting", name: "Bloom", spec: "1 GB RAM", price: "Rs 79/month" },
-    { group: "Bot Hosting", name: "Garden", spec: "2 GB RAM", price: "Rs 149/month" },
-    { group: "Bot Hosting", name: "Forest", spec: "4 GB RAM", price: "Rs 279/month" }
-  ];
   var STATIC_FEATURES = [
     ["Moderation", "Ban, kick, timeout, warnings, a case system, staff notes, appeals, mass roles, purge, channel locks and slowmode."],
     ["Automod", "Bad-word filtering, anti-link and anti-invite protection, caps and mention-spam detection, and scam protection."],
@@ -262,13 +241,13 @@
     ["Tickets", "Support, billing, sales and report tickets with claiming, transfers, ratings and HTML transcripts."],
     ["Leveling and Economy", "Message XP, ranks, level roles, coins, daily and weekly rewards, work, a shop and inventories."],
     ["Giveaways and Events", "Giveaways with rerolls, suggestion voting, polls, birthdays, a counting game and a starboard."],
-    ["Plans and Panels", "Minecraft, free, VPS and bot hosting plan panels with banners and buttons, edited in place."],
+    ["NP — No-Prefix System", "Trusted users run commands without the ! prefix. The owner always has NP; grant timed or lifetime access with !np add."],
     ["Custom Commands", "Create your own trigger commands with !cc, schedule announcements and follow social feeds."],
     ["Backup and Recovery", "Server structure backup and restore, plus database backups."],
     ["Live Statistics", "Real community statistics on this page whenever the bot is online."]
   ];
   var STATIC_COMMANDS = [
-    ["Plans and Panels", "!announce !update !panel !setplan !comingsoon !setup all !embed !say"],
+    ["Announcements and Panels", "!announce !update !panel !setup all !embed !say !np"],
     ["Moderation", "!ban !kick !timeout !warn !warnings !purge !lock !unlock !slowmode !nick !massrole !case !staffnote !notes !appeal !tempban !softban"],
     ["Security", "!antinuke !raidmode !panic !automod !filter !captcha !altconfig !scamfilter"],
     ["Welcome and Roles", "!autorole !rr !rolespanel !temprole !welcomedm !tempvoice"],
@@ -281,12 +260,6 @@
   ];
 
   function renderPublicStatic() {
-    var plans = $("plansGrid");
-    if (plans) plans.innerHTML = STATIC_PLANS.map(function (p) {
-      return '<div class="card">' + badge(p.group) + "<h3>" + esc(p.name) + "</h3>" +
-        '<p class="pn-muted">' + esc(p.spec) + '</p><p style="font-size:22px;font-weight:700">' +
-        esc(p.price) + "</p></div>";
-    }).join("");
     var feats = $("featuresGrid");
     if (feats) feats.innerHTML = STATIC_FEATURES.map(function (f) {
       return '<div class="card"><h3>' + esc(f[0]) + '</h3><p class="pn-muted">' + esc(f[1]) + "</p></div>";
