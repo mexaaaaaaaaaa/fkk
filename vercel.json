@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/botapi/:path*", "destination": "http://us1.rackyard.cloud:1189/:path*" }
+  ]
+}

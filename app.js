@@ -1,7 +1,7 @@
 // Petalnodes Bot — public landing page with a private admin control panel.
 // Visitors only ever see the public view. The control panel appears after an
 // admin signs in with the bot API address and dashboard token.
-const DEFAULT_API_URL = "http://us1.rackyard.cloud:1189";
+const DEFAULT_API_URL = "/botapi";
 
 const COMMAND_CATEGORIES = [
   ["Plans and Panels", "!announce !update !panel !setplan !comingsoon !setup all !embed !say"],
