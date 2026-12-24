@@ -1,12 +1,12 @@
 /* Petalnodes — charcoal black, quiet, solid, human. No neon, no glow, no gradients. */
 :root{
   color-scheme:dark;
-  --bg:#111113; --surface:#1a1a1d; --surface-2:#222226; --tint:#292027;
+  --bg:#0f0f10; --surface:#1d1d1f; --surface-2:#262628; --tint:#292027;
   --ink:#f4f0f1; --ink-2:#d8d0d4; --muted:#a89ea4;
   --line:#2b2b30; --line-strong:#3c3c42;
   --accent:#cf7d9b; --accent-ink:#1c1116; --accent-soft:#2e2129;
   --ok:#63bd8f; --warn:#d9ab55; --bad:#e58274;
-  --r:12px; --r-sm:8px;
+  --r:18px; --r-sm:8px;
   --ease:cubic-bezier(.22,1,.36,1);
   --font:"Inter",system-ui,-apple-system,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
   --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 28px -18px rgba(0,0,0,.65);
@@ -521,3 +521,16 @@ input,select,textarea{color-scheme:dark}
 .page-content{max-width:1120px}
 @media(max-width:900px){.hero-inner{grid-template-columns:1fr}.live-console{position:static}.features-grid{grid-template-columns:repeat(2,1fr)}.steps-grid,.access-grid{grid-template-columns:1fr}.section-head--row{display:block}.report-updated{display:block;margin-top:.8rem}}
 @media(max-width:560px){.features-grid{grid-template-columns:1fr}.report-card .stat-grid{grid-template-columns:repeat(2,1fr)}.hero{padding-top:2.6rem}.section{padding-top:3rem}}
+
+/* Karen-structure tabs + launcher */
+.seg-tabs{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:4px;flex-wrap:wrap;margin-bottom:16px;width:fit-content;max-width:100%}
+.seg-tabs button{border:0;background:none;color:var(--muted);font-weight:550;font-size:.9rem;padding:.5rem 1.05rem;border-radius:999px;min-height:40px;transition:all .18s}
+.seg-tabs button.active{background:var(--ink);color:#171315}
+.launcher-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.launcher-card{display:flex;gap:.8rem;align-items:flex-start;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1rem;color:var(--ink);transition:border-color .18s,transform .18s}
+.launcher-card:hover{border-color:var(--line-strong);transform:translateY(-2px)}
+.launcher-card small{color:var(--muted);display:block;margin-top:.15rem}
+.log-cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{border-radius:18px}
+.sheet{border-radius:24px 24px 0 0}
+@media(max-width:640px){.seg-tabs{width:100%}.seg-tabs button{flex:1}}
