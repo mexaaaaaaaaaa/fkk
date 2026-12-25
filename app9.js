@@ -7,7 +7,7 @@
 (function () {
   "use strict";
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var fine = window.matchMedia && window.matchMedia("(hover:hover) and (pointer:fine)").matches;
+  var fine = false; /* cursor effects off: no spotlight, tilt, magnetic, glow or trail */
   var small = window.innerWidth < 640;
 
   /* --- Falling petals in the hero (particle hero, sakura version) --- */

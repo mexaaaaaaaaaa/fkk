@@ -799,7 +799,7 @@ input[type="checkbox"],input[type="radio"]{accent-color:var(--pink)}
 .free-note{color:var(--muted);margin:.7rem 0 1.4rem}
 .free-checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.65rem 1.4rem;color:var(--ink-2);font-size:.95rem}
 .free-checks li{display:flex;gap:.55rem;align-items:flex-start}
-.free-checks li::before{content:"✓";color:var(--pink);font-weight:700;flex:none}
+.free-checks li::before{content:"";flex:none}
 
 /* Final CTA polish */
 .final-cta{position:relative;overflow:hidden}
@@ -927,3 +927,155 @@ input[type="checkbox"],input[type="radio"]{accent-color:var(--pink)}
   .reveal-word{opacity:1;transform:none;transition:none}
   .live-console,.feature-card,.module-card{transform:none;transition:none}
 }
+
+/* ==== Human theme pass (20261225human5) ====
+   Same components and features, quieter skin. What was making it look
+   machine-generated: animated aurora blur, gradient headline text,
+   shiny sweeping buttons, glass on everything, glow shadows, spotlight
+   and tilt on cards, cursor glow, floating bobbing chips, pill
+   eyebrows, oversized type, pink at full strength everywhere.
+   Now: solid charcoal, one baby-pink accent used sparingly, flat
+   surfaces, hairline borders, small radii, plain type hierarchy.
+   No cursor effects. No emoji. */
+:root{
+  --bg:#101012; --surface:#171719; --surface-2:#1e1e21; --tint:#241c20;
+  --ink:#ededee; --ink-2:#c9c9cd; --muted:#9a9aa1;
+  --line:#26262b; --line-strong:#35353c;
+  --accent:#e3a0ba; --accent-ink:#221016; --accent-soft:#2a2026;
+  --pink:#e3a0ba; --glass:rgba(16,16,18,.94); --glass-line:#2b2b31;
+  --r:12px; --r-sm:8px;
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+}
+body{background:var(--bg);font-size:16px;line-height:1.6}
+h1,h2,h3{font-weight:620;letter-spacing:-.028em}
+::selection{background:#3a2a32;color:var(--ink)}
+
+/* Scroll progress: a plain 2px line, no glow */
+.scroll-progress{height:2px}
+.scroll-progress span{background:var(--accent);box-shadow:none}
+
+/* Announcement: plain bar */
+.announce-bar{background:var(--surface);border-bottom:1px solid var(--line);color:var(--ink-2)}
+.announce-bar b{color:var(--ink)}
+.announce-bar a{color:var(--ink);text-decoration-color:var(--accent)}
+
+/* Nav: solid, no glass saturate, no inset highlight */
+.site-nav{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:none;border-bottom:1px solid var(--line)}
+.nav-links a::after{background:var(--accent);height:1.5px}
+.nav-user-avatar{box-shadow:none}
+.bottom-nav{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.sheet,.palette-card,.pn-dialog-card{background:#1b1b1e;backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid var(--line-strong);box-shadow:0 16px 40px -18px rgba(0,0,0,.7)}
+
+/* Buttons: flat solid, no sweep, no shine, no ripple, no lift */
+.btn{border-radius:8px;font-weight:550;box-shadow:none;transition:background .15s,border-color .15s,color .15s}
+.btn::before{display:none}
+.btn-ripple{display:none}
+.btn-primary,.btn-shiny{background:var(--accent);color:var(--accent-ink);box-shadow:none;animation:none}
+.btn-shiny::after{display:none}
+.btn-primary:hover,.btn-shiny:hover{background:#eab0c6;color:var(--accent-ink);box-shadow:none}
+.btn-ghost{background:transparent;border-color:var(--line-strong);color:var(--ink)}
+.btn-ghost:hover{border-color:#4a4a52;background:var(--surface-2);transform:none}
+.btn-danger:hover{background:#33211f}
+.btn:hover svg{transform:none}
+.btn:active{transform:none}
+.hero-cta .btn-lg{min-height:48px;padding:.75rem 1.4rem;font-size:.97rem;border-radius:8px}
+.step-link{display:inline-flex;align-items:center;gap:.4rem;font-weight:600;color:var(--ink)}
+.step-link:hover{color:var(--accent)}
+.step-arrow{width:15px;height:15px}
+
+/* Hero: solid charcoal, aurora kept but barely there and still,
+   petals faint, headline plain ink with the hand-drawn underline */
+.hero{background:var(--bg);padding:4.2rem 24px 3.6rem}
+.hero-aurora{opacity:.16;filter:blur(60px);animation:none}
+.hero-grid-glow{display:none}
+.petal{opacity:.13!important;box-shadow:none;background:#d99db4}
+.hero h1{font-size:clamp(2.4rem,4.6vw,3.5rem);line-height:1.08;letter-spacing:-.032em;font-weight:630;max-width:13em}
+.hero h1 .grad-word{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--ink);animation:none}
+.doodle-mark path{stroke:var(--accent);stroke-width:4}
+.hero-sub{font-size:1.06rem;color:var(--muted)}
+.status-pill{background:var(--surface);border:1px solid var(--line);backdrop-filter:none;box-shadow:none;color:var(--ink-2);font-size:.84rem}
+.status-dot{box-shadow:none}
+.hero-points li{border:0;border-top:1px solid var(--line);background:transparent;backdrop-filter:none;border-radius:0;padding:.8rem 0;transition:none}
+.hero-points li:hover{border-color:var(--line);transform:none}
+.doodle-callout .dc-text{color:var(--muted)}
+.doodle-callout .dc-text b{color:var(--accent)}
+.doodle-callout .dc-arrow path{stroke:var(--accent)}
+.scroll-cue svg{animation:none}
+
+/* Live console card + chips: flat panel, chips sit still */
+.live-console{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:none;backdrop-filter:none;transform:none;transition:none}
+.float-chip{animation:none;background:var(--surface-2);border:1px solid var(--line-strong);color:var(--ink-2);backdrop-filter:none;box-shadow:none;font-weight:550;font-size:.8rem}
+.float-chip i{background:var(--accent);box-shadow:none}
+.lc-chip{background:var(--surface-2);border:1px solid var(--line)}
+
+/* Marquee + divider: keep the hand-drawn feel, mute the pink */
+.dm-doodle{color:var(--accent)}
+.systems-strip{color:var(--muted);font-size:.98rem;font-weight:500}
+
+/* Sections: plain eyebrow text, calmer headings */
+.eyebrow{display:block;padding:0;border:0;border-radius:0;background:none;color:var(--accent);font-size:.78rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+.section-head h2{font-size:clamp(1.85rem,3.6vw,2.55rem);letter-spacing:-.03em}
+.section-sub{color:var(--muted);font-size:1.02rem}
+.reveal-word{transform:translateY(8px);transition:opacity .45s ease var(--rw-d,0ms),transform .45s var(--ease) var(--rw-d,0ms)}
+.sr{transform:translateY(10px);transition:opacity .5s ease var(--sr-d,0ms),transform .5s var(--ease) var(--sr-d,0ms)}
+
+/* Cards: flat, hairline, hover only darkens the border.
+   No spotlight glow, no border beam, no tilt, no lift. */
+.feature-card,.module-card,.access-card,.step-card,.integr-tile,.tool-card,.cmd-card,.server-card,.pn-card,.report-card,.compare-card,.stat-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:none;transform:none;transition:border-color .15s}
+.feature-card,.module-card{padding:1.45rem}
+.feature-card:hover,.module-card:hover,.access-card:hover,.step-card:hover,.integr-tile:hover,.tool-card:hover{
+  border-color:var(--line-strong);box-shadow:none;transform:none}
+.feature-card::before,.module-card::before,.access-card::before,.step-card::before,.tool-card::before{display:none}
+[data-spotlight]::after{display:none}
+.feature-card--wide{background:var(--surface)}
+.feature-icon{width:40px;height:40px;border-radius:9px;background:var(--accent-soft);border:0;color:var(--accent);transition:none}
+.feature-icon svg{width:21px;height:21px}
+.feature-card:hover .feature-icon,.access-card:hover .feature-icon{transform:none}
+.feature-card h4{font-size:1.02rem}
+.badge,.access-tag,.feature-tags span,.cat-pill{border:1px solid var(--line);background:transparent}
+.badge-pink{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+
+/* Integrations / comparison / FAQ / free card */
+.integr-tile:hover{transform:none}
+.compare-card th.hl,.compare-card td.hl{background:#201a1e}
+.compare-yes{color:var(--ink);font-weight:600;display:inline-flex;align-items:center;gap:.45rem}
+.cmp-check{width:15px;height:15px;color:var(--accent);flex:none}
+.faq-item{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.faq-item[open]{border-color:var(--line-strong)}
+.faq-item summary::after{color:var(--muted)}
+.free-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:none;padding:2rem}
+.free-price{font-size:clamp(2.4rem,4.4vw,3.2rem);font-weight:650;color:var(--ink)}
+.free-price span{color:var(--accent)}
+.free-checks li::before{content:"";width:13px;height:7px;flex:none;margin-top:.42em;border-left:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(-48deg);border-radius:1px}
+.final-cta{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.final-cta::before{display:none}
+
+/* Console controls: plain focus, flat switch, no glow */
+.input:focus,.pn-input:focus{border-color:#55555f;box-shadow:0 0 0 3px rgba(227,160,186,.14)}
+label.switch input:checked + .slider{background:var(--accent);border-color:var(--accent);box-shadow:none}
+.segmented button.active{background:var(--surface-2);color:var(--ink)}
+.explorer-tab.active{color:var(--ink)}
+.side-link:hover{transform:none}
+.side-link.active{background:var(--surface-2);color:var(--ink)}
+.palette-item.active,.pn-palette-item.active,.pn-palette-item:hover{background:var(--surface-2)}
+.toast,.pn-toast{background:#1e1e21;backdrop-filter:none;border:1px solid var(--line-strong);box-shadow:0 12px 32px -16px rgba(0,0,0,.7)}
+.skeleton{background:var(--surface-2);animation:none}
+[data-tooltip]::after{background:#232327;border:1px solid var(--line-strong)}
+
+/* Dock: flat bar, no gradient */
+.pn-dock{background:rgba(23,23,25,.96);border:1px solid var(--line-strong);backdrop-filter:none;box-shadow:0 12px 32px -16px rgba(0,0,0,.7);border-radius:12px;padding:.35rem}
+.pn-dock a{border-radius:8px;font-weight:550}
+.pn-dock a:hover{background:var(--surface-2);color:var(--ink);transform:none}
+.pn-dock a.dock-cta{background:var(--accent);color:var(--accent-ink)}
+.pn-dock a.dock-cta:hover{background:#eab0c6;color:var(--accent-ink)}
+
+/* Cursor effects: gone */
+.cursor-glow,.petal-trail{display:none!important}
+
+/* Footer crew: info bubbles wrap like a small card, accent muted */
+.dcf{--dcf-accent:#e3a0ba}
+.dcf-bubble{white-space:normal;max-width:250px;text-align:left;font-size:13px;font-weight:600;line-height:1.45;border-radius:12px;box-shadow:2px 2px 0 var(--dcf-ink)}
+@media (max-width:560px){.dcf-bubble{max-width:190px;font-size:12px}}
+
+@media (max-width:900px){.hero{padding:3rem 18px 3rem}.hero h1{font-size:clamp(2.2rem,10.5vw,3rem)}}

@@ -1122,7 +1122,7 @@
       "<code>cover</code>.</p></div>" +
       '<div class="pn-card"><h4>Owner-only fields (draft)</h4>' +
       '<p class="pn-muted">Discord does not let bots set these. Prepare the ' +
-      "text here, then paste it in Server Settings → Server Web Page.</p>" +
+      "text here, then paste it in Server Settings, then Server Web Page.</p>" +
       '<label for="spCategory"><strong>Category</strong></label>' +
       '<input id="spCategory" type="text" value="' + esc(draft.category || "") + '">' +
       '<label for="spTraits"><strong>Traits / tags</strong></label>' +
@@ -1140,8 +1140,8 @@
       '<p style="margin-top:12px"><button type="button" class="btn btn-primary" ' +
       'id="spSaveDraft">Save draft</button></p></div>' +
       '<div class="pn-card"><h4>Owner steps in Discord</h4><ol>' +
-      "<li>Server Settings → Enable Community (if not already on).</li>" +
-      "<li>Server Settings → Server Web Page (beta, when Discord rolls it out).</li>" +
+      "<li>Server Settings, then Enable Community (if not already on).</li>" +
+      "<li>Server Settings, then Server Web Page (beta, when Discord rolls it out).</li>" +
       "<li>Pick category + subcategories, add traits.</li>" +
       "<li>Paste About, Reasons to join and social links from the draft above.</li>" +
       "<li>Set the cover image, then Publish.</li>" +
