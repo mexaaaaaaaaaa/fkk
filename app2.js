@@ -610,14 +610,13 @@
     return '<div class="pn-info-card">' + inner + "</div>";
   }
   // Leveling/economy/analytics top rows are enriched with
-  // username/display_name/avatar_url; when a row has no name the
-  // honest label is the real user id, never a guessed name.
+  // username/display_name/avatar_url by the bot; when a name is truly
+  // unavailable the label is "Unknown user" — never a raw Discord ID
+  // and never a guessed name.
   function userLabel(row) {
     if (!isObj(row)) return "Unknown user";
     var name = row.display_name || row.username || row.name;
-    if (name) return String(name);
-    return row.user_id !== undefined && row.user_id !== null && row.user_id !== ""
-      ? "User " + row.user_id : "Unknown user";
+    return name ? String(name) : "Unknown user";
   }
   function hasUserName(row) {
     return isObj(row) && !!(row.display_name || row.username || row.name);
@@ -711,7 +710,7 @@
     } else {
       var winnerIds = Array.isArray(g.winner_ids) ? g.winner_ids
         : String(g.winner_ids || "").split(/[\s,]+/).filter(Boolean);
-      winnerLabels = winnerIds.map(function (id) { return "User " + id; });
+      winnerLabels = winnerIds.map(function () { return "Unknown user"; });
     }
     var winnerCount = Array.isArray(g.winners) ? g.winners.length
       : (g.winners === undefined || g.winners === null
@@ -722,7 +721,8 @@
     return infoCardHTML("Giveaway", g.prize || "Giveaway",
       (ended ? "Ended" : "Active") + " · " + when,
       [["Winners", winnerCount === null ? "—" : fmtNum(winnerCount)],
-       ["Host", g.host_name || (g.host_id ? "User " + g.host_id : "—")],
+       ["Host", g.host_name || g.host_username ||
+          (g.host_id ? "Unknown user" : "—")],
        ["Entrants", entrants === null ? "—" : fmtNum(entrants)],
        ["Winner names", winnerLabels.length
           ? winnerLabels.join(", ") : "—"]],
@@ -768,7 +768,7 @@
   function profileFullCardHTML(p, label) {
     p = isObj(p) ? p : {};
     var seen = { user_id: 1, id: 1, username: 1, display_name: 1,
-      name: 1, avatar_url: 1, avatar: 1, guild_id: 1 };
+      name: 1, avatar_url: 1, avatar: 1, guild_id: 1, in_guild: 1 };
     var rows = [];
     PROFILE_FIELDS.forEach(function (pair) {
       if (seen[pair[0]]) return;
@@ -787,11 +787,6 @@
     var subParts = [];
     if (p.username && p.display_name && p.username !== p.display_name) {
       subParts.push("@" + p.username);
-    }
-    var uid = p.user_id !== undefined && p.user_id !== null
-      ? p.user_id : p.id;
-    if (uid !== undefined && uid !== null && uid !== "") {
-      subParts.push("User " + uid);
     }
     return '<div class="pn-info-card pn-profile-full">' +
       '<div class="pn-info-head">' +
@@ -854,9 +849,9 @@
     if (track.requester_name) return String(track.requester_name);
     if (track.requested_by_name) return String(track.requested_by_name);
     var rid = track.requester_id || track.requested_by_id ||
-      (isObj(r) ? r.user_id : null) ||
+      (isObj(r) ? (r.user_id || r.id) : null) ||
       (typeof r === "string" || typeof r === "number" ? r : null);
-    return rid ? "User " + rid : null;
+    return rid ? "Unknown user" : null;
   }
 
   // Overview "Live cards": one real card per area, fetched in parallel

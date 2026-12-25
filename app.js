@@ -203,6 +203,73 @@
     } else fallback();
   }
 
+  // User-id fields render as the person's real name (+ avatar and
+  // @username), never the raw Discord ID. The bot API enriches rows
+  // with <prefix>_name/<prefix>_username/<prefix>_avatar_url (or the
+  // username/display_name/avatar_url trio for user_id); when a name is
+  // truly unavailable the cell says "Unknown user", not a snowflake.
+  var USER_ID_FIELDS = {
+    user_id: ["User", ["display_name", "username", "name"],
+      "username", "avatar_url"],
+    moderator_id: ["Moderator", ["moderator_name", "moderator_username"],
+      "moderator_username", "moderator_avatar_url"],
+    claimed_by: ["Claimed by", ["claimed_by_name", "claimed_by_username"],
+      "claimed_by_username", "claimed_by_avatar_url"],
+    closed_by: ["Closed by", ["closed_by_name", "closed_by_username"],
+      "closed_by_username", "closed_by_avatar_url"],
+    member_id: ["Member", ["member_name", "member_username"],
+      "member_username", "member_avatar_url"],
+    inviter_id: ["Invited by", ["inviter_name", "inviter_username"],
+      "inviter_username", "inviter_avatar_url"],
+    actor_id: ["Actor", ["actor_name", "actor_username"],
+      "actor_username", "actor_avatar_url"],
+    target_id: ["Target", ["target_name", "target_username"],
+      "target_username", "target_avatar_url"],
+    owner_id: ["Owner", ["owner_name", "owner_username"],
+      "owner_username", "owner_avatar_url"],
+    host_id: ["Host", ["host_name", "host_username"],
+      "host_username", "host_avatar_url"],
+    ticket_owner_id: ["Ticket owner",
+      ["ticket_owner_name", "ticket_owner_username"],
+      "ticket_owner_username", "ticket_owner_avatar_url"]
+  };
+  var TABLE_LABELS = { channel_id: "Channel", role_id: "Role",
+    created_at: "Created", claimed_at: "Claimed", closed_at: "Closed",
+    joined_at: "Joined", left_at: "Left", ends_at: "Ends" };
+  function userCellHTML(row, key) {
+    var spec = USER_ID_FIELDS[key];
+    if (!spec) return null;
+    var id = row[key];
+    if (id === null || id === undefined || id === "") return "—";
+    var name = null;
+    for (var i = 0; i < spec[1].length; i++) {
+      if (row[spec[1][i]]) { name = String(row[spec[1][i]]); break; }
+    }
+    if (!name) return "Unknown user";
+    var username = row[spec[2]] ? String(row[spec[2]]) : null;
+    var avatar = typeof avatarHTML === "function"
+      ? avatarHTML(row[spec[3]], name) : "";
+    var sub = username && username !== name
+      ? ' <span class="pn-muted">@' + esc(username) + "</span>" : "";
+    return '<span class="pn-user-cell">' + avatar + "<span>" +
+      esc(name) + sub + "</span></span>";
+  }
+  function isEnrichmentKey(k, rows) {
+    if (k === "guild_id" || k === "username" || k === "display_name" ||
+        k === "avatar_url" || k === "avatar" || k === "in_guild" ||
+        /_username$/.test(k) || /_avatar_url$/.test(k)) return true;
+    // <prefix>_name is shown through its id column, not as its own.
+    var m = k.match(/^(.+)_name$/);
+    if (m) {
+      var idKeys = [m[1] + "_id", m[1] + "_by", m[1]];
+      return rows.some(function (r) {
+        return isObj(r) && idKeys.some(function (ik) {
+          return ik in r && USER_ID_FIELDS[ik];
+        });
+      });
+    }
+    return false;
+  }
   // Generic table from row objects. cols: [{key,label,format?}] or inferred.
   function tableHTML(rows, cols) {
     if (!rows.length) return "";
@@ -211,7 +278,11 @@
       cols = [];
       rows.forEach(function (r) {
         if (isObj(r)) Object.keys(r).forEach(function (k) {
-          if (!seen[k] && cols.length < 8) { seen[k] = 1; cols.push({ key: k, label: k.replace(/_/g, " ") }); }
+          if (seen[k] || cols.length >= 8 || isEnrichmentKey(k, rows)) return;
+          seen[k] = 1;
+          cols.push({ key: k, label: (USER_ID_FIELDS[k] &&
+            USER_ID_FIELDS[k][0]) || TABLE_LABELS[k] ||
+            k.replace(/_/g, " ") });
         });
       });
       if (!cols.length) cols = [{ key: "_v", label: "Value" }];
@@ -222,6 +293,14 @@
       return "<tr>" + cols.map(function (c) {
         var v = row[c.key];
         if (c.format) return "<td>" + c.format(v, row) + "</td>";
+        var userCell = userCellHTML(row, c.key);
+        if (userCell !== null) return "<td>" + userCell + "</td>";
+        if (c.key === "channel_id" && row.channel_name) {
+          return "<td>" + esc(row.channel_name) + "</td>";
+        }
+        if (c.key === "role_id" && row.role_name) {
+          return "<td>" + esc(row.role_name) + "</td>";
+        }
         if (/(_at|_time|timestamp|date|ends|created|last_)/i.test(c.key) && v) return "<td>" + esc(fmtDate(v)) + "</td>";
         var text = cellText(v);
         return '<td title="' + esc(text) + '">' + esc(text) + "</td>";

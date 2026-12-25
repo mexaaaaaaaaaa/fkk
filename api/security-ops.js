@@ -73,7 +73,9 @@ function cleanEvent(row) {
     action,
     category: categorize(action),
     target_id: cleanId(row.user_id),
+    target_name: cleanText(row.display_name || row.username, 80),
     actor_id: cleanId(row.moderator_id),
+    actor_name: cleanText(row.moderator_name || row.moderator_username, 80),
     detail: cleanText(row.reason, 200),
     at: cleanText(row.created_at, 40)
   };

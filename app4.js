@@ -246,8 +246,19 @@
       var cfg = sectionConfig(data, "antibetray");
       var trustedIds = (Array.isArray(cfg.trusted_user_ids) ? cfg.trusted_user_ids : [])
         .map(String);
+      var trustedLive = isObj(data.live) && Array.isArray(data.live.trusted_users)
+        ? data.live.trusted_users : [];
+      var trustedNames = {};
+      trustedLive.forEach(function (u) {
+        if (u && u.id) trustedNames[String(u.id)] = u;
+      });
       var trustedRows = trustedIds.length ? trustedIds.map(function (id) {
-        return '<div class="pn-row"><span style="flex:1 1 auto">User ' + esc(id) +
+        var u = trustedNames[id] || {};
+        var label = u.name || u.username || "Unknown user";
+        return '<div class="pn-row"><span style="flex:1 1 auto">' +
+          esc(label) +
+          (u.username && u.name && u.username !== u.name
+            ? ' <span class="pn-muted">@' + esc(u.username) + "</span>" : "") +
           '</span><button type="button" class="btn btn-danger btn-sm" data-ab-untrust="' +
           esc(id) + '">Remove</button></div>';
       }).join("") : '<p class="pn-muted">No trusted users yet.</p>';
@@ -354,7 +365,8 @@
         esc(lines(cfg.allowlisted_channel_ids)) + "</textarea></div>" +
         "</div></div>" +
         listSectionHTML("Recently blocked", blocked.map(function (b) {
-          return { user: b.user_name || b.user_id, channel: b.channel,
+          return { user: b.user_name || b.username || "Unknown user",
+                   channel: b.channel,
                    file: b.filename || "", matched: b.matched,
                    action: b.action, at: b.created_at };
         }), "No blocked images yet.");
@@ -383,7 +395,8 @@
         ? live.capabilities : ["ban", "kick", "timeout", "mute", "warn"];
       var grantRows = grants.length ? grants.map(function (g) {
         return '<div class="pn-row"><span style="flex:1 1 auto"><strong>' +
-          esc(g.user_name || g.user_id) + "</strong> — " + esc(g.capability) +
+          esc(g.user_name || g.username || "Unknown user") +
+          "</strong> — " + esc(g.capability) +
           ' <span class="pn-muted">(' + esc(g.used_last_hour || 0) + "/" +
           esc(g.rate_per_hour) + " used this hour" +
           (g.in_guild ? "" : ", not in server") + ")</span></span>" +
@@ -418,7 +431,10 @@
         '<p class="pn-muted">Rate cap is per hour. Warden members cannot act on ' +
         "the owner, extra owners, or staff-permission holders.</p></div>" +
         listSectionHTML("Audit trail", audit.map(function (a) {
-          return { actor: a.actor_id, target: a.target_id,
+          return { actor: a.actor_name || a.actor_username ||
+                     (a.actor_id ? "Unknown user" : "—"),
+                   target: a.target_name || a.target_username ||
+                     (a.target_id ? "Unknown user" : "—"),
                    capability: a.capability, result: a.result,
                    reason: a.reason || "", at: a.created_at };
         }), "No Warden actions yet.");
@@ -493,7 +509,9 @@
         ], formCfg) + "</div></div></div>" +
         '<div id="vhPanelLive" hidden>' +
         listSectionHTML("Live temp channels", tempChannels.map(function (c) {
-          return { channel: c.name, owner: c.owner_name || c.owner_id || "—",
+          return { channel: c.name,
+                   owner: c.owner_name || c.owner_username ||
+                     (c.owner_id ? "Unknown user" : "—"),
                    members: c.member_count, limit: c.user_limit || "∞",
                    created: c.created_at };
         }), "No active temp voice channels right now.") + "</div>";

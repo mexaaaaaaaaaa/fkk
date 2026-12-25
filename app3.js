@@ -51,13 +51,17 @@
     var total = rows.length;
     var shown = rows.slice(0, 100);
     var html = head + tableHTML(shown, [
+      { key: "_owner", label: "Ticket owner", format: function (v, row) {
+          return esc(row.ticket_owner_name || row.ticket_owner_username ||
+            (row.ticket_owner_id ? "Unknown user" : "—"));
+        } },
       { key: "_channel", label: "Channel", format: function (v, row) {
           return esc(cellText(pickField(row,
             ["channel_name", "channel", "ticket_channel", "name", "channel_id"]) || "—"));
         } },
       { key: "_guild", label: "Server", format: function (v, row) {
           return esc(cellText(pickField(row,
-            ["guild_name", "guild", "server_name", "server", "guild_id"]) || "—"));
+            ["guild_name", "guild", "server_name", "server"]) || "—"));
         } },
       { key: "_date", label: "Date", format: function (v, row) {
           return esc(fmtDate(pickField(row,
@@ -96,8 +100,12 @@
         var seen = {};
         rows.forEach(function (r) {
           if (isObj(r)) Object.keys(r).forEach(function (k) {
-            if (!seen[k] && k !== "channel_id" && cols.length < 6) {
-              seen[k] = 1; cols.push({ key: k, label: k.replace(/_/g, " ") });
+            if (!seen[k] && k !== "channel_id" && cols.length < 7 &&
+                !isEnrichmentKey(k, rows)) {
+              seen[k] = 1;
+              cols.push({ key: k, label: (USER_ID_FIELDS[k] &&
+                USER_ID_FIELDS[k][0]) || TABLE_LABELS[k] ||
+                k.replace(/_/g, " ") });
             }
           });
         });
@@ -361,7 +369,10 @@
       var extras = Array.isArray(an.extra_owners) ? an.extra_owners : [];
       var extraRows = extras.length ? extras.map(function (x) {
         return '<div class="pn-row"><span style="flex:1 1 auto">' +
-          esc(x.name || "Unknown member") + ' <span class="pn-muted">(' + esc(x.id) + ")</span></span>" +
+          esc(x.name || x.username || "Unknown member") +
+          (x.username && x.name && x.username !== x.name
+            ? ' <span class="pn-muted">@' + esc(x.username) + "</span>"
+            : "") + "</span>" +
           '<button type="button" class="btn btn-danger btn-sm" data-extra-remove="' +
           esc(x.id) + '">Remove</button></div>';
       }).join("") : '<p class="pn-muted">No extra owners yet.</p>';
@@ -460,7 +471,7 @@
         var hits = Array.isArray(iLive.recent_blocked) ? iLive.recent_blocked : [];
         var hitRows = hits.slice(0, 3).map(function (h) {
           return '<p class="pn-muted" style="margin:4px 0">' +
-            esc(h.user_name || h.user_id || "Unknown") + " · " +
+            esc(h.user_name || h.username || "Unknown user") + " · " +
             esc(h.matched || "match") + " · " + esc(h.action || "—") +
             " · " + esc(fmtDate(h.created_at)) + "</p>";
         }).join("");
@@ -498,7 +509,9 @@
         switchHTML('id="secRestore"', an.restore_enabled === true, "Attack reversal") + "</div>" +
         '<button type="button" class="btn btn-primary" id="secAntinukeSave">Save anti-nuke</button></div>' +
         '<div class="card"><h3>Extra owners</h3>' +
-        '<p class="pn-muted">Server owner: ' + esc(an.owner_id || "—") + ". " +
+        '<p class="pn-muted">Server owner: ' +
+        esc(an.owner_name || an.owner_username ||
+          (an.owner_id ? "Unknown user" : "—")) + ". " +
         "Extra owners can change anti-nuke, panic and Warden settings. " +
         "Only the server owner can add or remove them.</p>" +
         extraRows +
@@ -612,7 +625,8 @@
   function socEventRows(events) {
     return events.map(function (e) {
       return { when: fmtDate(e.at), event: e.action,
-        actor: e.actor_id || "—", target: e.target_id || "—",
+        actor: e.actor_name || (e.actor_id ? "Unknown user" : "—"),
+        target: e.target_name || (e.target_id ? "Unknown user" : "—"),
         detail: e.detail || "—" };
     });
   }
@@ -688,9 +702,11 @@
         var detail = e.detail || e.reason || e.description || "";
         var meta = [];
         if (id !== undefined && id !== null) meta.push("Incident #" + id);
-        var actor = e.actor_name || (e.actor_id ? "User " + e.actor_id : null);
-        var target = e.target_name ||
-          (e.target_id ? "User " + e.target_id : null);
+        var actor = e.actor_name || e.actor_username ||
+          (e.actor_id ? "Unknown user" : null);
+        var target = e.target_name || e.target_username ||
+          (e.target_id ? "Unknown user" : null);
+        if (e.closed_by_name) meta.push("Closed by: " + e.closed_by_name);
         if (actor) meta.push("Actor: " + actor);
         if (target) meta.push("Target: " + target);
         var when = e.created_at || e.at;

@@ -32,9 +32,8 @@
               return rankCardHTML(top, row);
             }).join("") + "</div>" +
             (top.some(hasUserName) ? ""
-              : '<p class="pn-info-note">No usernames were reported ' +
-                "for these ranks, so cards show the real user ID " +
-                "instead of a guessed name.</p>") +
+              : '<p class="pn-info-note">Names could not be ' +
+                "loaded for these ranks right now.</p>") +
             '<div id="levelingProfile"></div>' 
           : emptyHTML("No leveling data yet — nobody has earned XP " +
               "in this server.")) +
@@ -225,8 +224,8 @@
                 null, null, userAvatar(c));
             }).join("") + "</div>" +
             (chatters.some(hasUserName) ? ""
-              : '<p class="pn-info-note">No usernames were reported ' +
-                "for these chatters, so cards show the real user ID.</p>")
+              : '<p class="pn-info-note">Names could not be ' +
+                "loaded for these chatters right now.</p>")
           : emptyHTML("No message activity recorded yet."));
       content.innerHTML = html;
     });

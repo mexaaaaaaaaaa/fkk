@@ -597,6 +597,8 @@ button.pn-info-card:hover{border-color:var(--line-strong);border-left-color:var(
 .pn-info-head{display:flex;gap:.8rem;align-items:center;min-width:0}
 .pn-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:1px solid var(--line)}
 .pn-avatar-fallback{display:inline-flex;align-items:center;justify-content:center;background:var(--accent-soft,var(--surface));color:var(--accent);font-weight:700;font-size:1.05rem}
+.pn-user-cell{display:inline-flex;align-items:center;gap:.5rem;min-width:0}
+.pn-user-cell .pn-avatar{width:26px;height:26px;font-size:.8rem}
 .pn-profile-full{margin-top:14px}
 .pn-profile-rows{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 .soc-incident{margin-bottom:10px}
