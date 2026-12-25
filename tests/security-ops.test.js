@@ -498,7 +498,7 @@ test("SOC: repeat load within TTL is cached, one bot fan-out", async () => {
 
 // ------------------------------------------------------------ frontend
 test("frontend: SOC honest states, cache, no identity assertion, cache bump", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const app = ["app.js","app2.js","app3.js","app4.js","app5.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n");
   const index = fs.readFileSync(
     path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(app, /Security Operations Center/);

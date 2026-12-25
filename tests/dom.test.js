@@ -19,7 +19,7 @@ try { ({ JSDOM } = require("jsdom")); } catch (e) { /* skip below */ }
 
 const ROOT = path.join(__dirname, "..");
 const INDEX = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-const APP = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+const APP = ["app.js","app2.js","app3.js","app4.js","app5.js"].map(f=>fs.readFileSync(path.join(ROOT,f),"utf8")).join("\n");
 const CSS = fs.readFileSync(path.join(ROOT, "style.css"), "utf8");
 
 const GA = "200000000000000001";

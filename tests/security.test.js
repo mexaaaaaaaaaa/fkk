@@ -583,7 +583,7 @@ test("guilds: bot outage is reported as bot_available=false, not 'bot absent'", 
 
 // --------------------------------------------------------- Security Center
 test("Security Center shows real sections, unavailable state, and no score", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const app = ["app.js","app2.js","app3.js","app4.js","app5.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n");
   assert.match(app, /Security Center/);
   assert.match(app, /Security Operations Center/);
   assert.ok(app.includes("/api/security-ops"), "SOC endpoint wired");
