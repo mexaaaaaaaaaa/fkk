@@ -10,13 +10,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261225doodle2">
+<link rel="stylesheet" href="style.css?v=20261225aesthetic3">
 </head>
 <body>
 <a class="skip-link" href="#top">Skip to content</a>
 <div class="scroll-progress" aria-hidden="true"><span id="scrollProgress"></span></div>
 
 <div id="publicView">
+  <div class="announce-bar" id="announceBar" role="note">
+    <span><b>Every feature is free</b> — anti-nuke, tickets, music, the full console. No premium wall, ever.</span>
+    <a href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord</a>
+    <button class="announce-close" type="button" aria-label="Dismiss announcement">&times;</button>
+  </div>
   <header class="site-nav">
     <div class="nav-inner">
       <a class="brand" href="#top" aria-label="Petalnodes home">
@@ -228,6 +233,79 @@
     </section>
 
 
+
+
+    <section id="integrations" class="section">
+      <div class="section-head">
+        <p class="eyebrow">Works with</p>
+        <h2>Plugs into how your server already runs</h2>
+        <p class="section-sub">No extra accounts, no tokens to paste — Discord login is the whole setup.</p>
+      </div>
+      <div class="integr-grid">
+        <article class="integr-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z"/></svg></span><div><h4>Discord OAuth</h4><p>Sign in with Discord, pick a server you manage, configure everything from here.</p></div></article>
+        <article class="integr-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="m10.5 9.5 4.5 2.5-4.5 2.5v-5Z"/></svg></span><div><h4>YouTube &amp; RSS alerts</h4><p>New uploads and feed posts announced straight into a channel you choose.</p></div></article>
+        <article class="integr-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></svg></span><div><h4>Voice channels</h4><p>Music queue, chill voice and voice hubs, controlled from Discord or this console.</p></div></article>
+        <article class="integr-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2.5 2.5 0 0 0 0-5V8Z"/></svg></span><div><h4>Ticket transcripts</h4><p>Closed tickets become readable HTML transcripts you can open from the dashboard.</p></div></article>
+        <article class="integr-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.5a3.5 3.5 0 0 1 0 5.8M18.5 14.8c1.6.8 2.5 2.4 2.5 5.2"/></svg></span><div><h4>Invite tracking</h4><p>See who invited whom, with welcome messages and rewards for growing the server.</p></div></article>
+        <article class="integr-tile"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 15c3-2 5 1 8-1s5 1 8-1V5c-3 2-5-1-8 1S7 5 4 7"/></svg></span><div><h4>Server backups</h4><p>Snapshot channels and roles so a bad day never means rebuilding from zero.</p></div></article>
+      </div>
+    </section>
+
+    <section id="compare" class="section">
+      <div class="section-head">
+        <p class="eyebrow">Why Petalnodes</p>
+        <h2>One bot, nothing locked</h2>
+        <p class="section-sub">Most bots save the good systems for a paid tier. Petalnodes doesn't have one.</p>
+      </div>
+      <div class="compare-card">
+        <table>
+          <thead><tr><th scope="col"></th><th scope="col" class="hl">Petalnodes</th><th scope="col">Premium-wall bots</th></tr></thead>
+          <tbody>
+            <tr><td>Anti-nuke, automod &amp; tickets</td><td class="hl"><span class="compare-yes">✓ Included</span></td><td><span class="compare-no">Often paid</span></td></tr>
+            <tr><td>Full web dashboard</td><td class="hl"><span class="compare-yes">✓ Included</span></td><td><span class="compare-no">Often paid</span></td></tr>
+            <tr><td>Music, leveling &amp; economy</td><td class="hl"><span class="compare-yes">✓ Included</span></td><td><span class="compare-no">Split across bots</span></td></tr>
+            <tr><td>Setup</td><td class="hl"><span class="compare-yes">✓ Discord login, no token</span></td><td><span class="compare-no">Config files &amp; keys</span></td></tr>
+            <tr><td>Price</td><td class="hl"><span class="compare-yes">✓ Free, every feature</span></td><td><span class="compare-no">Monthly premium</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="free" class="section">
+      <div class="free-card">
+        <div>
+          <p class="eyebrow">Pricing, honestly</p>
+          <p class="free-price">Free<span>.</span></p>
+          <p class="free-note">Not a trial, not a lite tier — every system, every server, no card and no premium wall.</p>
+          <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener" data-tooltip="Opens Discord invite">Add to Discord
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+        <ul class="free-checks">
+          <li>Anti-nuke &amp; raid protection</li>
+          <li>Automod &amp; moderation cases</li>
+          <li>Tickets with transcripts</li>
+          <li>Leveling, economy &amp; shop</li>
+          <li>Music &amp; voice hubs</li>
+          <li>Welcome, verify &amp; auto-roles</li>
+          <li>Giveaways, polls &amp; events</li>
+          <li>Full dashboard console</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="section-head">
+        <p class="eyebrow">FAQ</p>
+        <h2>Questions, answered straight</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item"><summary>Is it really free?</summary><div class="faq-a"><p>Yes. Every module — anti-nuke, automod, tickets, leveling, economy, music and the full dashboard — is free for every server. There is no premium tier to unlock.</p></div></details>
+        <details class="faq-item"><summary>Do I need a token or API key?</summary><div class="faq-a"><p>No. Log in with Discord, choose a server you manage, and the console opens. Access is checked by your Discord permissions.</p></div></details>
+        <details class="faq-item"><summary>Who can change settings?</summary><div class="faq-a"><p>Anyone with Administrator or Manage Server in that Discord server. Members just verify once in-server and use commands normally.</p></div></details>
+        <details class="faq-item"><summary>What happens during a nuke attempt?</summary><div class="faq-a"><p>Mass channel, role or ban actions are detected, the actor is locked down, and trusted staff on your whitelist are never touched. Raid mode and panic lock are one flip away.</p></div></details>
+        <details class="faq-item"><summary>How do I set it up?</summary><div class="faq-a"><p>Add the bot, run <code>!setup all</code> or open this dashboard — channels are auto-detected by name and each system is a toggle.</p></div></details>
+      </div>
+    </section>
 
     <section class="section">
       <div class="final-cta">
@@ -448,12 +526,13 @@
   </div>
 </div>
 
-<script src="app.js?v=20261225doodle2" defer></script>
-<script src="app2.js?v=20261225doodle2" defer></script>
-<script src="app3.js?v=20261225doodle2" defer></script>
-<script src="app4.js?v=20261225doodle2" defer></script>
-<script src="app5.js?v=20261225doodle2" defer></script>
-<script src="app6.js?v=20261225doodle2" defer></script>
-<script src="app7.js?v=20261225doodle2" defer></script>
+<script src="app.js?v=20261225aesthetic3" defer></script>
+<script src="app2.js?v=20261225aesthetic3" defer></script>
+<script src="app3.js?v=20261225aesthetic3" defer></script>
+<script src="app4.js?v=20261225aesthetic3" defer></script>
+<script src="app5.js?v=20261225aesthetic3" defer></script>
+<script src="app6.js?v=20261225aesthetic3" defer></script>
+<script src="app7.js?v=20261225aesthetic3" defer></script>
+<script src="app8.js?v=20261225aesthetic3" defer></script>
 </body>
 </html>
