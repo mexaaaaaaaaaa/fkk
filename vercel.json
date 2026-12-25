@@ -16,7 +16,7 @@
       ]
     },
     {
-      "source": "/(app.js|app2.js|app3.js|app4.js|app5.js|app6.js|app7.js|app8.js|style.css)",
+      "source": "/(app.js|app2.js|app3.js|app4.js|app5.js|app6.js|app7.js|app8.js|app9.js|style.css)",
       "headers": [
         {
           "key": "Cache-Control",

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261225aesthetic3">
+<link rel="stylesheet" href="style.css?v=20261225visible4">
 </head>
 <body>
 <a class="skip-link" href="#top">Skip to content</a>
@@ -53,10 +53,13 @@
 
   <main id="top">
     <section class="hero">
+      <div class="hero-aurora" aria-hidden="true"></div>
+      <div class="hero-grid-glow" aria-hidden="true"></div>
+      <div class="hero-petals" aria-hidden="true"></div>
       <div class="hero-inner">
         <div class="hero-copy">
           <p class="status-pill" id="heroStatusPill"><span class="status-dot status-dot--wait" aria-hidden="true"></span><span id="heroStatusText">Checking bot status</span></p>
-          <h1>Protection, support and community tools for Discord, in <span class="doodle-mark">one console<svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 8 C18 3 34 10 50 6 S82 3 98 7"/></svg></span>.</h1>
+          <h1>Protection, support and community tools for Discord, in <span class="doodle-mark grad-word">one console<svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 8 C18 3 34 10 50 6 S82 3 98 7"/></svg></span>.</h1>
           <p class="hero-sub">Anti-nuke, automod, tickets, leveling, economy and music — with a dashboard that shows what the bot is actually doing.</p>
           <ul class="hero-points">
             <li><strong>Stops a nuke before it spreads</strong><span>Mass deletions, bans and role changes are caught and locked down, with a whitelist for trusted staff.</span></li>
@@ -64,7 +67,7 @@
             <li><strong>Control without a token</strong><span>Log in with Discord, choose your server, and every module opens. Every feature is free.</span></li>
           </ul>
           <div class="hero-cta">
-            <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord
+            <a class="btn btn-primary btn-lg btn-shiny" data-magnetic href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             <a class="btn btn-ghost btn-lg" href="#servers">Open Dashboard</a>
           </div>
@@ -72,8 +75,10 @@
             <svg class="dc-arrow" viewBox="0 0 52 40"><path pathLength="1" d="M48 36 C34 34 18 28 12 12"/><path pathLength="1" d="M6 18 L12 10 L19 16"/></svg>
             <span class="dc-text">every feature <b>free</b>, really —<br>no premium wall</span>
           </div>
+          <a class="scroll-cue" href="#reporting">Scroll for live numbers <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M6 14l6 6 6-6"/></svg></a>
         </div>
 
+        <div class="hero-visual"><span class="float-chip float-chip--a" aria-hidden="true"><i></i>209 commands</span><span class="float-chip float-chip--b" aria-hidden="true"><i></i>Anti-nuke armed</span><span class="float-chip float-chip--c" aria-hidden="true"><i></i>Every feature free</span>
         <div class="live-console" id="liveConsole" aria-label="Live bot console">
           <div class="lc-head">
             <span class="lc-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -99,6 +104,7 @@
           <div class="lc-foot" id="lcChips">
             <span class="lc-chip">Checking live status…</span>
           </div>
+        </div>
         </div>
       </div>
     </section>
@@ -277,7 +283,7 @@
           <p class="eyebrow">Pricing, honestly</p>
           <p class="free-price">Free<span>.</span></p>
           <p class="free-note">Not a trial, not a lite tier — every system, every server, no card and no premium wall.</p>
-          <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener" data-tooltip="Opens Discord invite">Add to Discord
+          <a class="btn btn-primary btn-lg btn-shiny" data-magnetic href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener" data-tooltip="Opens Discord invite">Add to Discord
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
         <ul class="free-checks">
@@ -314,11 +320,15 @@
         <p>Invite the bot, then sign in with Discord to configure it from the dashboard.</p>
         <div class="final-cmds"><div><code>!help</code><span>See every command</span></div><div><code>!setup all</code><span>Build the server structure</span></div><div><code>!antinuke</code><span>Check protection status</span></div></div>
         <div class="hero-cta">
-          <a class="btn btn-primary btn-lg" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord</a>
+          <a class="btn btn-primary btn-lg btn-shiny" data-magnetic href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord</a>
           <a class="btn btn-ghost btn-lg" href="#docs">Read the docs</a>
         </div>
       </div>
     </section>
+      <nav class="pn-dock" aria-label="Quick links">
+      <a href="#features">Modules</a><a href="#commands-page">Commands</a><a href="#status">Status</a><a href="#docs">Docs</a>
+      <a class="dock-cta" href="https://discord.com/oauth2/authorize?client_id=1566821386130030642&amp;permissions=8&amp;scope=bot%20applications.commands" target="_blank" rel="noopener">Add to Discord</a>
+    </nav>
   </main>
 
   <main id="publicPage" class="public-page" hidden></main>
@@ -526,13 +536,14 @@
   </div>
 </div>
 
-<script src="app.js?v=20261225aesthetic3" defer></script>
-<script src="app2.js?v=20261225aesthetic3" defer></script>
-<script src="app3.js?v=20261225aesthetic3" defer></script>
-<script src="app4.js?v=20261225aesthetic3" defer></script>
-<script src="app5.js?v=20261225aesthetic3" defer></script>
-<script src="app6.js?v=20261225aesthetic3" defer></script>
-<script src="app7.js?v=20261225aesthetic3" defer></script>
-<script src="app8.js?v=20261225aesthetic3" defer></script>
+<script src="app.js?v=20261225visible4" defer></script>
+<script src="app2.js?v=20261225visible4" defer></script>
+<script src="app3.js?v=20261225visible4" defer></script>
+<script src="app4.js?v=20261225visible4" defer></script>
+<script src="app5.js?v=20261225visible4" defer></script>
+<script src="app6.js?v=20261225visible4" defer></script>
+<script src="app7.js?v=20261225visible4" defer></script>
+<script src="app8.js?v=20261225visible4" defer></script>
+<script src="app9.js?v=20261225visible4" defer></script>
 </body>
 </html>
