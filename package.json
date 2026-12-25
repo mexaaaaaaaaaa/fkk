@@ -1,0 +1,12 @@
+{
+  "name": "petalnodes-bot-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Petalnodes bot dashboard (static site + Vercel serverless API). No runtime dependencies.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test tests/security.test.js tests/post-audit.test.js tests/security-ops.test.js tests/dom.test.js"
+  }
+}

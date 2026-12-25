@@ -7,18 +7,31 @@
 const lib = require("./_lib");
 
 module.exports = async (req, res) => {
-  if (req.method !== "POST") return lib.sendError(res, 405, "Method not allowed.");
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return lib.sendError(res, 405, "Method not allowed.");
+  }
   const session = await lib.requireSession(req, res);
   if (!session) return;
   if (!lib.csrfOk(req) || !lib.jsonContentTypeOk(req)) {
     return lib.sendError(res, 403, "Request blocked: it did not come from this site.");
   }
+  if (!lib.guardRequestSize(req, res)) return;
   if (!await lib.rateLimitOk(req, "guild-setup", 60, 60 * 1000, session.uid)) {
     return lib.tooMany(res, req);
   }
 
+  const { origin } = lib.requestOrigin(req);
+  if (!lib.onlyQueryParams(new URL(req.url, origin), [])) {
+    return lib.sendError(res, 400, "Unexpected query parameters.");
+  }
   const body = await lib.readJsonBody(req);
   if (!body) return lib.sendError(res, 400, "Request body must be a valid JSON object.");
+  for (const key of Object.keys(body)) {
+    if (key !== "guild_id" && key !== "action") {
+      return lib.sendError(res, 400, "Unexpected field in request body.");
+    }
+  }
   if (body.action !== undefined && body.action !== "auto_detect") {
     return lib.sendError(res, 400, "Unknown setup action.");
   }

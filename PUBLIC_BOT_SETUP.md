@@ -95,12 +95,14 @@ admin permission against Discord before proxying to the bot API
 `POST /api/guild-setup`, proxied to `POST /api/guild/<id>/setup`.
 
 **Member verification:** the bot's verify button links to
-`https://bot.petalnodes.cloud/#verify?guild=<server id>`. The page
+`https://bot.petalnodes.cloud/#verify?guild=<server id>&nonce=<one-time nonce>`. The page
 explains the consent in plain English, then sends the member through
 Discord OAuth. On callback the functions call the bot API
-`POST /api/verify/complete {guild_id, user_id}` and
+`POST /api/verify/complete {guild_id, user_id, nonce}` and
 `POST /api/members/store {user_id, access_token, refresh_token,
-expires_in, guild_id}` (with the `X-Dashboard-Token` header), then land
+expires_in, guild_id, nonce}` (the same one-time nonce in both,
+per the bot's HARDENING.md contract; omitted only for older
+nonce-less links) (with the `X-Dashboard-Token` header), then land
 on `#verify-done`.
 
 **Member backup (owner):** in `#control` → Backups → Member Backup you
@@ -142,9 +144,9 @@ your dashboard token header, so only the owner admin can see the list.
   welcome_message, channels: {welcome, rules, announcements, chat,
   commands, tickets, logs}, features: {...}}`
 - `POST /api/guild/<id>/setup` — `{action: "auto_detect"}`
-- `POST /api/verify/complete` — `{guild_id, user_id}`
+- `POST /api/verify/complete` — `{guild_id, user_id, nonce}`
 - `POST /api/members/store` — `{user_id, access_token, refresh_token,
-  expires_in, guild_id}`
+  expires_in, guild_id, nonce}`
 - `GET /api/members/count` — `{count}`
 - `POST /api/members/restore` — `{guild_id}`
 - `GET /api/transcripts` — list for the owner Tickets module:

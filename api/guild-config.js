@@ -9,7 +9,12 @@ const lib = require("./_lib");
 
 // Only the fields the setup form sends are forwarded to the bot, each
 // type/length checked. Unknown keys are dropped, not proxied.
+const CONFIG_KEYS = new Set(["guild_id", "nickname", "avatar_url",
+  "welcome_text", "welcome_message", "channels", "features"]);
 function validateConfig(body) {
+  for (const key of Object.keys(body)) {
+    if (!CONFIG_KEYS.has(key)) return null;
+  }
   const out = {};
   if (body.nickname !== undefined) {
     if (typeof body.nickname !== "string" || body.nickname.length > 32) return null;
@@ -66,17 +71,27 @@ module.exports = async (req, res) => {
   if (req.method === "POST" && (!lib.csrfOk(req) || !lib.jsonContentTypeOk(req))) {
     return lib.sendError(res, 403, "Request blocked: it did not come from this site.");
   }
+  if (!lib.guardRequestSize(req, res)) return;
   if (!await lib.rateLimitOk(req, "guild-config", 120, 60 * 1000, session.uid)) {
     return lib.tooMany(res, req);
   }
 
   const { origin } = lib.requestOrigin(req);
   const url = new URL(req.url, origin);
+  if (!lib.onlyQueryParams(url, ["guild_id"])) {
+    return lib.sendError(res, 400, "Unexpected query parameters.");
+  }
   let guildId = url.searchParams.get("guild_id") || "";
   let body = null;
   if (req.method === "POST") {
     body = await lib.readJsonBody(req);
     if (!body) return lib.sendError(res, 400, "Request body must be a valid JSON object.");
+    // Query and body naming different guilds is ambiguous — reject it
+    // instead of silently picking one.
+    if (guildId && body.guild_id !== undefined &&
+        String(body.guild_id) !== guildId) {
+      return lib.sendError(res, 400, "guild_id does not match the request.");
+    }
     if (!guildId) guildId = String(body.guild_id || "");
   }
   if (!lib.isSnowflake(guildId)) {

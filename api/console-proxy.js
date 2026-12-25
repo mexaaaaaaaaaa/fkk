@@ -19,7 +19,8 @@ const GET_PATHS = new Set([
   "/api/tickets", "/api/transcripts", "/api/moderation", "/api/logs",
   "/api/analytics", "/api/economy", "/api/giveaways", "/api/suggestions",
   "/api/roles", "/api/leveling", "/api/automations", "/api/plans",
-  "/api/music/state", "/api/serverpage"
+  "/api/music/state", "/api/serverpage", "/api/security/incidents",
+  "/api/profile"
 ]);
 const POST_PATHS = new Set([
   "/api/config/welcome", "/api/config/antinuke", "/api/config/extraowners",
@@ -27,7 +28,8 @@ const POST_PATHS = new Set([
   "/api/config/captcha", "/api/config/raidmode", "/api/config/leveling", "/api/plans",
   "/api/announce", "/api/setup", "/api/panel", "/api/commands/toggle",
   "/api/features", "/api/tickets/action", "/api/moderation/action",
-  "/api/embed/send", "/api/welcome/test", "/api/music/control", "/api/serverpage"
+  "/api/embed/send", "/api/welcome/test", "/api/music/control", "/api/serverpage",
+  "/api/security/incidents/transition"
 ]);
 const CONSOLE_SECTIONS = new Set([
   "panic", "antibetray", "imageblock", "warden", "containers",
@@ -58,6 +60,11 @@ function vInt(min, max) {
 function vSnowflake(v) {
   const s = String(v === null || v === undefined ? "" : v);
   return lib.isSnowflake(s) ? s : INVALID;
+}
+function vIncidentId(v) {
+  if (Number.isInteger(v) && v >= 1) return v;
+  if (typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v)) return v;
+  return INVALID;
 }
 function vSnowflakeOrNull(v) {
   if (v === null || v === "") return null;
@@ -283,6 +290,18 @@ const SCHEMAS = {
     }
   },
   "/api/welcome/test": { fields: {} },
+  // Strict forward-only lifecycle open -> acknowledged -> contained ->
+  // closed. The bot is the authority on the current state (409 on a
+  // skipped/backward step, 403/404 as applicable); the proxy only
+  // allowlists the shape and injects guild_id/_actor_id from the
+  // query + session below, so a client-sent actor is never trusted.
+  "/api/security/incidents/transition": {
+    required: ["incident_id", "status"],
+    fields: {
+      incident_id: vIncidentId,
+      status: vEnum(["acknowledged", "contained", "closed"])
+    }
+  },
   "/api/music/control": {
     required: ["action"],
     fields: {
@@ -368,11 +387,67 @@ const SCHEMAS = {
   }
 };
 
-// Returns the cleaned body, or null when a required field is missing or
-// any present field is invalid.
+// Extra query parameters a GET endpoint may carry, validated here and
+// forwarded to the bot alongside guild_id + session _actor_id. Any
+// other parameter (or a duplicate) is a 400; identity parameters from
+// the browser are never accepted. `required` params must be present.
+const GET_PARAMS = {
+  "/api/security/incidents": {
+    required: [],
+    fields: {
+      status: (v) => (["open", "acknowledged", "contained", "closed"]
+        .includes(v) ? v : INVALID),
+      page: (v) => (/^\d{1,5}$/.test(v) && Number(v) >= 1 &&
+        Number(v) <= 10000 ? String(Number(v)) : INVALID),
+      per_page: (v) => (/^\d{1,3}$/.test(v) && Number(v) >= 1 &&
+        Number(v) <= 100 ? String(Number(v)) : INVALID),
+      incident_id: (v) => (/^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : INVALID)
+    }
+  },
+  "/api/profile": {
+    required: ["user_id"],
+    fields: { user_id: (v) => (lib.isSnowflake(v) ? v : INVALID) }
+  }
+};
+
+// Returns cleaned extra params for a GET, or null when a required
+// param is missing or a present param is invalid.
+function validateGetParams(path, url) {
+  const spec = GET_PARAMS[path];
+  const out = {};
+  if (!spec) return out;
+  for (const [key, check] of Object.entries(spec.fields)) {
+    const raw = url.searchParams.get(key);
+    if (raw === null) continue;
+    const cleaned = check(raw);
+    if (cleaned === INVALID) return null;
+    out[key] = cleaned;
+  }
+  for (const key of spec.required) {
+    if (out[key] === undefined) return null;
+  }
+  return out;
+}
+
+// Identity keys a browser may never set: they are discarded and
+// replaced from the query + session (older cached clients still send
+// actor_id on music control). Every OTHER unknown key is a strict
+// schema violation and rejects the whole request — silently dropping
+// typos would let a client believe a setting saved when it never
+// reached the bot.
+const IDENTITY_KEYS = new Set(["guild_id", "_actor_id", "actor_id"]);
+
+// Returns the cleaned body, or null when a required field is missing,
+// any present field is invalid, or an unknown key is present.
 function validateBody(path, body) {
   const schema = SCHEMAS[path];
   if (!schema) return null;
+  for (const key of Object.keys(body)) {
+    if (!IDENTITY_KEYS.has(key) &&
+        !Object.prototype.hasOwnProperty.call(schema.fields, key)) {
+      return null;
+    }
+  }
   const out = {};
   for (const [key, check] of Object.entries(schema.fields)) {
     if (body[key] === undefined) continue;
@@ -431,11 +506,34 @@ async function isBotOwner(session) {
   return value;
 }
 
+// In-flight dedupe for identical console GETs (same actor, guild and
+// path): a module render + Security Center asking for the same section
+// at once becomes one bot call. Results are never cached — only the
+// in-flight promise is shared, so data is always fresh.
+const getInflight = new Map();
+function botGetDeduped(path, guildId, uid, extra) {
+  const extraQs = Object.entries(extra || {})
+    .map(([k, v]) => "&" + encodeURIComponent(k) + "=" +
+      encodeURIComponent(v)).join("");
+  const key = uid + "|" + guildId + "|" + path + extraQs;
+  if (!getInflight.has(key)) {
+    const promise = lib.botFetch(path + "?guild_id=" +
+      encodeURIComponent(guildId) + "&_actor_id=" +
+      encodeURIComponent(String(uid)) + extraQs);
+    getInflight.set(key, promise);
+    promise.catch(() => {}).then(() => {
+      if (getInflight.get(key) === promise) getInflight.delete(key);
+    });
+  }
+  return getInflight.get(key);
+}
+
 module.exports = async (req, res) => {
   if (req.method !== "GET" && req.method !== "POST") {
     res.setHeader("Allow", "GET, POST");
     return lib.sendError(res, 405, "Method not allowed.");
   }
+  if (!lib.guardRequestSize(req, res)) return;
   const session = await lib.requireSession(req, res);
   if (!session) return;
   if (req.method === "POST" &&
@@ -449,6 +547,11 @@ module.exports = async (req, res) => {
   const url = new URL(req.url, origin);
   const path = url.searchParams.get("path") || "";
   const guildId = url.searchParams.get("guild_id") || "";
+  const extraKeys = req.method === "GET" && GET_PARAMS[path]
+    ? Object.keys(GET_PARAMS[path].fields) : [];
+  if (!lib.onlyQueryParams(url, ["path", "guild_id"].concat(extraKeys))) {
+    return lib.sendError(res, 400, "Unexpected query parameters.");
+  }
   if (!allowedPath(req.method, path)) {
     return lib.sendError(res, 400, "That console endpoint is not available.");
   }
@@ -467,8 +570,12 @@ module.exports = async (req, res) => {
   }
   try {
     if (req.method === "GET") {
-      const botRes = await lib.botFetch(path + "?guild_id=" + encodeURIComponent(guildId) +
-        "&_actor_id=" + encodeURIComponent(String(session.uid)));
+      const extra = validateGetParams(path, url);
+      if (!extra) {
+        return lib.sendError(res, 400,
+          "Some parameters were invalid. Check the request and try again.");
+      }
+      const botRes = await botGetDeduped(path, guildId, session.uid, extra);
       return lib.proxyBotResponse(res, botRes);
     }
     const rawBody = await lib.readJsonBody(req);
@@ -493,3 +600,4 @@ module.exports = async (req, res) => {
 module.exports.isBotOwner = isBotOwner;
 module.exports.allowedPath = allowedPath;
 module.exports.validateBody = validateBody;
+module.exports.validateGetParams = validateGetParams;

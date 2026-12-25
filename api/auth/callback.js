@@ -46,9 +46,15 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "GET");
     return lib.sendError(res, 405, "Method not allowed.");
   }
+  if (!lib.guardRequestSize(req, res)) return;
   if (!await lib.rateLimitOk(req, "auth-callback", 30, 60 * 1000)) return lib.tooMany(res, req);
   const { origin } = lib.requestOrigin(req);
   const url = new URL(req.url, origin);
+  // Discord sends error/error_description instead of code on denial.
+  if (!lib.onlyQueryParams(url,
+      ["code", "state", "error", "error_description"])) {
+    return lib.redirect(res, "/#servers?error=login_failed");
+  }
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
 

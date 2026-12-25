@@ -287,9 +287,19 @@
     if (data && data.message) return String(data.message) + errorRef(data);
     return "Request failed (HTTP " + status + ")." + errorRef(data);
   }
-  function consoleProxyUrl(path) {
-    return "/api/console-proxy?path=" + encodeURIComponent(path) +
+  function consoleProxyUrl(path, params) {
+    var url = "/api/console-proxy?path=" + encodeURIComponent(path) +
       "&guild_id=" + encodeURIComponent(selectedGuildId());
+    if (params) {
+      Object.keys(params).forEach(function (k) {
+        if (params[k] !== undefined && params[k] !== null &&
+            params[k] !== "") {
+          url += "&" + encodeURIComponent(k) + "=" +
+            encodeURIComponent(params[k]);
+        }
+      });
+    }
+    return url;
   }
   function staleError() {
     var err = new Error("Stale response ignored.");
@@ -297,7 +307,18 @@
     return err;
   }
   var apiInflight = {};
-  function apiGet(path) {
+  // Short-TTL read cache: hopping between modules re-asks for the same
+  // overview/features/sections; 15s of reuse cuts bot + Discord calls
+  // without showing meaningfully stale state. Live/actionable reads
+  // (music, tickets, transcripts, moderation) are never cached, and
+  // every successful POST clears the whole cache so a save is always
+  // followed by fresh data.
+  var apiCache = {};
+  var API_CACHE_TTL_MS = 15000;
+  var API_NO_CACHE = { "/api/music/state": 1, "/api/tickets": 1,
+    "/api/transcripts": 1, "/api/moderation": 1,
+    "/api/security/incidents": 1 };
+  function apiGet(path, params) {
     // Capture guild + render sequence: if the user switches server or
     // module while this is in flight, the response belongs to the old
     // context and must never render into the new one. Identical GETs in
@@ -305,15 +326,23 @@
     // bot/Discord calls.
     var guildId = selectedGuildId();
     var seq = state.navSeq;
-    var key = guildId + "|" + seq + "|" + path;
+    var cacheKey = guildId + "|" + consoleProxyUrl(path, params);
+    var cached = apiCache[cacheKey];
+    if (cached && Date.now() < cached.exp) {
+      return Promise.resolve(cached.data);
+    }
+    var key = guildId + "|" + seq + "|" + cacheKey;
     if (apiInflight[key]) return apiInflight[key];
-    var promise = fetch(consoleProxyUrl(path)).then(function (res) {
+    var promise = fetch(consoleProxyUrl(path, params)).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (selectedGuildId() !== guildId || state.navSeq !== seq) throw staleError();
         if (!res.ok) {
           var err = new Error(apiError(res.status, data));
           err.status = res.status;
           throw err;
+        }
+        if (!API_NO_CACHE[path]) {
+          apiCache[cacheKey] = { exp: Date.now() + API_CACHE_TTL_MS, data: data };
         }
         return data;
       });
@@ -336,6 +365,9 @@
           err.status = res.status;
           throw err;
         }
+        apiCache = {};
+        state.config = null;
+        state.configGuildId = "";
         return data;
       });
     }, function () { throw new Error("Could not reach the dashboard server. Please try again."); });
@@ -351,6 +383,12 @@
   }
   function getConfig(force) {
     var guildId = selectedGuildId();
+    if (force) {
+      Object.keys(apiCache).forEach(function (k) {
+        if (k.indexOf(guildId + "|") === 0 &&
+            k.indexOf("path=%2Fapi%2Fconfig") !== -1) delete apiCache[k];
+      });
+    }
     if (!force && state.config && state.configGuildId === guildId) {
       return Promise.resolve(state.config);
     }
@@ -828,7 +866,21 @@
   // Discord OAuth login, server selector and per-server setup. All calls go
   // to the Vercel serverless functions under /api; the browser never sees a
   // Discord token or the dashboard token.
+  var dashInflight = {};
   function dashFetch(path, options) {
+    var opts = options || {};
+    var dedupeKey = (!opts.method || opts.method === "GET") ? path : null;
+    if (dedupeKey && dashInflight[dedupeKey]) return dashInflight[dedupeKey];
+    var promise = dashFetchOnce(path, opts);
+    if (dedupeKey) {
+      dashInflight[dedupeKey] = promise;
+      promise.catch(function () {}).then(function () {
+        if (dashInflight[dedupeKey] === promise) delete dashInflight[dedupeKey];
+      });
+    }
+    return promise;
+  }
+  function dashFetchOnce(path, options) {
     var opts = options || {};
     opts.headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
     if (opts.body && typeof opts.body !== "string") opts.body = JSON.stringify(opts.body);
@@ -1796,11 +1848,416 @@
     return '<div class="stat-grid">' + cards + "</div>";
   }
 
+  // ------------------------------------------------------------ info cards
+  // Rank / profile / music / giveaway / stats cards, mirroring the bot's
+  // Discord cards. Only fields the bot API really returns are shown;
+  // a missing field renders "—" or an honest unavailable note, never a
+  // guessed name, avatar or number.
+  // Only Discord CDN avatars render as images; anything else falls
+  // back to an initial-letter disc, never an arbitrary remote URL.
+  function safeAvatarUrl(url) {
+    return typeof url === "string" &&
+      /^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\//.test(url)
+      ? url : null;
+  }
+  function avatarHTML(url, name) {
+    var safe = safeAvatarUrl(url);
+    if (safe) {
+      return '<img class="pn-avatar" src="' + esc(safe) + '" alt="" ' +
+        'loading="lazy" referrerpolicy="no-referrer">';
+    }
+    var initial = String(name || "?").trim().charAt(0).toUpperCase() || "?";
+    return '<span class="pn-avatar pn-avatar-fallback" aria-hidden="true">' +
+      esc(initial) + "</span>";
+  }
+  function infoCardHTML(kind, title, sub, rows, progress, launchModule,
+      avatar) {
+    var head = '<p class="pn-info-kind">' + esc(kind) + "</p>" +
+      '<p class="pn-info-title">' + esc(title) + "</p>" +
+      (sub ? '<p class="pn-info-sub">' + esc(sub) + "</p>" : "");
+    if (avatar) {
+      head = '<div class="pn-info-head">' +
+        avatarHTML(avatar.url, avatar.name || title) +
+        "<div>" + head + "</div></div>";
+    }
+    var inner = head +
+      (rows && rows.length
+        ? '<div class="pn-info-rows">' + rows.map(function (r) {
+            return "<div><span>" + esc(r[0]) + "</span><strong>" +
+              esc(r[1]) + "</strong></div>";
+          }).join("") + "</div>"
+        : "") +
+      (progress
+        ? '<div class="pn-progress" role="progressbar" aria-valuemin="0" ' +
+          'aria-valuemax="100" aria-valuenow="' + Math.round(progress.frac * 100) +
+          '"><span style="width:' + (progress.frac * 100).toFixed(1) +
+          '%"></span></div><p class="pn-progress-label">' +
+          esc(progress.label) + "</p>"
+        : "");
+    if (launchModule) {
+      return '<button type="button" class="pn-info-card" data-launch="' +
+        esc(launchModule) + '">' + inner + "</button>";
+    }
+    return '<div class="pn-info-card">' + inner + "</div>";
+  }
+  // Leveling/economy/analytics top rows are enriched with
+  // username/display_name/avatar_url; when a row has no name the
+  // honest label is the real user id, never a guessed name.
+  function userLabel(row) {
+    if (!isObj(row)) return "Unknown user";
+    var name = row.display_name || row.username || row.name;
+    if (name) return String(name);
+    return row.user_id !== undefined && row.user_id !== null && row.user_id !== ""
+      ? "User " + row.user_id : "Unknown user";
+  }
+  function hasUserName(row) {
+    return isObj(row) && !!(row.display_name || row.username || row.name);
+  }
+  function userAvatar(row) {
+    if (!isObj(row)) return null;
+    return { url: row.avatar_url || row.avatar || null,
+      name: userLabel(row) };
+  }
+  function userSub(row, base) {
+    var parts = [];
+    if (isObj(row) && row.username && row.display_name &&
+        row.username !== row.display_name) {
+      parts.push("@" + row.username);
+    }
+    if (base) parts.push(base);
+    return parts.join(" · ");
+  }
+  // True rank position: everyone with more XP is ahead. Computed over
+  // the returned top list, which contains all higher-XP members.
+  function rankPosition(top, row) {
+    var xp = Number(row && row.xp);
+    if (!isFinite(xp)) return null;
+    var ahead = 0;
+    top.forEach(function (r) { if (Number(r.xp) > xp) ahead += 1; });
+    return ahead + 1;
+  }
+  // Same XP curve the bot uses for its Discord rank card
+  // (xp_for_level(level) = 100 * level^2 in bot.py).
+  function xpProgress(row) {
+    var xp = Number(row && row.xp), level = Number(row && row.level);
+    if (!isFinite(xp) || !isFinite(level) || level < 0) return null;
+    var cur = 100 * level * level, nxt = 100 * (level + 1) * (level + 1);
+    var done = Math.max(0, Math.min(xp - cur, nxt - cur));
+    return { frac: nxt > cur ? done / (nxt - cur) : 0,
+      label: fmtNum(done) + " / " + fmtNum(nxt - cur) +
+        " XP to Level " + (level + 1) };
+  }
+  function rankCardHTML(top, row, launchModule) {
+    var pos = rankPosition(top, row);
+    return infoCardHTML("Rank", userLabel(row),
+      userSub(row, pos ? "Rank #" + pos + " in this server"
+        : "Ranked in this server"),
+      [["Level", row.level === undefined || row.level === null
+          ? "—" : fmtNum(row.level)],
+       ["XP", fmtNum(row.xp)],
+       ["Rank", pos ? "#" + pos : "—"]],
+      xpProgress(row), launchModule, userAvatar(row));
+  }
+  function profileCardHTML(top, row, totalCoins, launchModule) {
+    var balance = Number(row && row.balance);
+    var pos = null;
+    if (isFinite(balance)) {
+      var ahead = 0;
+      top.forEach(function (r) { if (Number(r.balance) > balance) ahead += 1; });
+      pos = ahead + 1;
+    }
+    var share = isFinite(balance) && Number(totalCoins) > 0
+      ? (balance / Number(totalCoins) * 100).toFixed(1) + "%" : "—";
+    return infoCardHTML("Profile", userLabel(row),
+      userSub(row, pos ? "Balance rank #" + pos + " in this server"
+        : "Economy profile in this server"),
+      [["Coins", fmtNum(row.balance)],
+       ["Rank", pos ? "#" + pos : "—"],
+       ["Share of coins", share]],
+      null, launchModule, userAvatar(row));
+  }
+  function giveawayEnded(g) {
+    if (g.ended === true || Number(g.ended) === 1) return true;
+    var ends = Number(g.ends_at);
+    return isFinite(ends) && ends > 0 && ends * 1000 <= Date.now();
+  }
+  function giveawayCardHTML(g, launchModule) {
+    var ended = giveawayEnded(g);
+    var ends = Number(g.ends_at);
+    var when = isFinite(ends) && ends > 0
+      ? (ended ? "Ended " + fmtDate(ends)
+         : "Ends in " + fmtUptime(ends - Date.now() / 1000) +
+           " · " + fmtDate(ends))
+      : "End time not reported";
+    // Winners arrive enriched (objects/names) or as winner_ids;
+    // entrants is null when the bot does not store it — shown as
+    // "—", never invented.
+    var winnerLabels = [];
+    if (Array.isArray(g.winners)) {
+      winnerLabels = g.winners.map(function (w) {
+        return isObj(w) ? userLabel(w) : String(w);
+      }).filter(Boolean);
+    } else if (Array.isArray(g.winner_names) && g.winner_names.length) {
+      winnerLabels = g.winner_names.map(String);
+    } else {
+      var winnerIds = Array.isArray(g.winner_ids) ? g.winner_ids
+        : String(g.winner_ids || "").split(/[\s,]+/).filter(Boolean);
+      winnerLabels = winnerIds.map(function (id) { return "User " + id; });
+    }
+    var winnerCount = Array.isArray(g.winners) ? g.winners.length
+      : (g.winners === undefined || g.winners === null
+          ? null : g.winners);
+    var entrants = Array.isArray(g.entrants) ? g.entrants.length
+      : (g.entrants === undefined || g.entrants === null
+          ? null : g.entrants);
+    return infoCardHTML("Giveaway", g.prize || "Giveaway",
+      (ended ? "Ended" : "Active") + " · " + when,
+      [["Winners", winnerCount === null ? "—" : fmtNum(winnerCount)],
+       ["Host", g.host_name || (g.host_id ? "User " + g.host_id : "—")],
+       ["Entrants", entrants === null ? "—" : fmtNum(entrants)],
+       ["Winner names", winnerLabels.length
+          ? winnerLabels.join(", ") : "—"]],
+      null, launchModule,
+      g.host_name || g.host_avatar_url
+        ? { url: g.host_avatar_url || null, name: g.host_name || "Host" }
+        : null);
+  }
+  // Full profile from GET /api/profile. The bot returns null for
+  // fields it has not stored; those are omitted entirely rather than
+  // rendered as "null" or filled in. Known fields get proper labels
+  // and formatting, any other stored scalar/array field is shown
+  // humanized so nothing the bot reported is hidden.
+  var PROFILE_FIELDS = [
+    ["level", "Level"], ["xp", "XP"], ["rank", "Rank"],
+    ["xp_rank", "XP rank"], ["balance", "Coins"], ["coins", "Coins"],
+    ["messages", "Messages"], ["message_count", "Messages"],
+    ["voice_seconds", "Voice time"], ["invites", "Invites"],
+    ["invite_count", "Invites"], ["reputation", "Reputation"],
+    ["rep", "Reputation"], ["warnings", "Warnings"],
+    ["achievements", "Achievements"], ["daily_streak", "Daily streak"],
+    ["joined_at", "Joined server"], ["created_at", "Account created"],
+    ["account_created_at", "Account created"],
+    ["last_active", "Last active"], ["bio", "Bio"]
+  ];
+  function profileValue(key, v) {
+    if (v === null || v === undefined || v === "") return null;
+    if (Array.isArray(v)) {
+      if (!v.length) return null;
+      return v.map(function (x) {
+        return isObj(x) ? (x.name || x.title || userLabel(x)) : String(x);
+      }).join(", ");
+    }
+    if (typeof v === "boolean") return v ? "Yes" : "No";
+    if (key === "voice_seconds" && isFinite(Number(v))) {
+      return fmtUptime(Number(v));
+    }
+    if (/_at$/.test(key) && typeof v === "string") return fmtDate(v);
+    if (typeof v === "number") return fmtNum(v);
+    if (typeof v === "string") return v;
+    return null;
+  }
+  function profileFullCardHTML(p, label) {
+    p = isObj(p) ? p : {};
+    var seen = { user_id: 1, id: 1, username: 1, display_name: 1,
+      name: 1, avatar_url: 1, avatar: 1, guild_id: 1 };
+    var rows = [];
+    PROFILE_FIELDS.forEach(function (pair) {
+      if (seen[pair[0]]) return;
+      var val = profileValue(pair[0], p[pair[0]]);
+      if (val !== null) { rows.push([pair[1], val]); seen[pair[0]] = 1; }
+    });
+    Object.keys(p).forEach(function (key) {
+      if (seen[key]) return;
+      var val = profileValue(key, p[key]);
+      if (val === null) return;
+      var human = key.replace(/_/g, " ").replace(/^./, function (c) {
+        return c.toUpperCase();
+      });
+      rows.push([human, val]);
+    });
+    var subParts = [];
+    if (p.username && p.display_name && p.username !== p.display_name) {
+      subParts.push("@" + p.username);
+    }
+    var uid = p.user_id !== undefined && p.user_id !== null
+      ? p.user_id : p.id;
+    if (uid !== undefined && uid !== null && uid !== "") {
+      subParts.push("User " + uid);
+    }
+    return '<div class="pn-info-card pn-profile-full">' +
+      '<div class="pn-info-head">' +
+      avatarHTML(p.avatar_url || p.avatar, userLabel(p)) +
+      '<div><p class="pn-info-kind">' + esc(label || "Full profile") +
+      '</p><p class="pn-info-title">' + esc(userLabel(p)) + "</p>" +
+      (subParts.length ? '<p class="pn-info-sub">' +
+        esc(subParts.join(" · ")) + "</p>" : "") + "</div></div>" +
+      (rows.length
+        ? '<div class="pn-info-rows pn-profile-rows">' + rows.map(
+            function (r) {
+              return "<div><span>" + esc(r[0]) + "</span><strong>" +
+                esc(r[1]) + "</strong></div>";
+            }).join("") + "</div>"
+        : '<p class="pn-info-note">The bot has no stored profile ' +
+          "fields for this member yet.</p>") +
+      '<p class="pn-info-note">Live from the bot profile API. ' +
+      "Fields the bot has not stored are not shown.</p></div>";
+  }
+  function loadFullProfile(hostId, userId, moduleId, label) {
+    var host = $(hostId);
+    if (!host) return;
+    if (!/^\d{5,25}$/.test(String(userId || ""))) { host.innerHTML = ""; return; }
+    var guildId = selectedGuildId();
+    host.innerHTML = '<h3 class="pn-section-title">' + esc(label) +
+      "</h3>" + skeletonHTML(1);
+    apiGet("/api/profile", { user_id: String(userId) })
+      .then(function (p) {
+        var el = $(hostId);
+        if (!el || !stillOn(moduleId) ||
+            selectedGuildId() !== guildId) return;
+        el.innerHTML = '<h3 class="pn-section-title">' + esc(label) +
+          "</h3>" + profileFullCardHTML(
+            isObj(p) && isObj(p.profile) ? p.profile : p, label);
+      })
+      .catch(function (err) {
+        if (err && err.stale) return;
+        var el = $(hostId);
+        if (!el || !stillOn(moduleId) ||
+            selectedGuildId() !== guildId) return;
+        el.innerHTML = '<h3 class="pn-section-title">' + esc(label) +
+          "</h3>" + emptyHTML(
+            "Full profile could not be loaded. " +
+            ((err && err.message) || ""), moduleId);
+        bindRetry(el);
+      });
+  }
+  function unavailableCardHTML(kind, launchModule) {
+    return infoCardHTML(kind, "Unavailable",
+      "The bot API did not answer this section, so nothing is shown " +
+      "rather than guessed.", [], null, launchModule);
+  }
+
+  function requesterLabel(track) {
+    if (!isObj(track)) return null;
+    var r = track.requester;
+    if (isObj(r) && (r.display_name || r.username || r.name)) {
+      return userLabel(r);
+    }
+    if (track.requester_name) return String(track.requester_name);
+    if (track.requested_by_name) return String(track.requested_by_name);
+    var rid = track.requester_id || track.requested_by_id ||
+      (isObj(r) ? r.user_id : null) ||
+      (typeof r === "string" || typeof r === "number" ? r : null);
+    return rid ? "User " + rid : null;
+  }
+
+  // Overview "Live cards": one real card per area, fetched in parallel
+  // after the overview itself renders so a slow section never blocks
+  // the page. A failed section says Unavailable; an empty one says so.
+  function loadLiveCards(content) {
+    function grab(path) {
+      return apiGet(path).then(function (d) { return isObj(d) ? d : {}; },
+        function () { return null; });
+    }
+    return Promise.all([
+      grab("/api/leveling"), grab("/api/economy"), grab("/api/music/state"),
+      grab("/api/giveaways"), grab("/api/analytics")
+    ]).then(function (res) {
+      var host = $("liveCards");
+      if (!host || !stillOn("overview")) return;
+      var leveling = res[0], economy = res[1], music = res[2],
+          giveaways = res[3], analytics = res[4];
+      var cards = "";
+      if (!leveling) cards += unavailableCardHTML("Rank", "leveling");
+      else {
+        var top = pickArray(leveling, ["top"]);
+        cards += top.length ? rankCardHTML(top, top[0], "leveling")
+          : infoCardHTML("Rank", "No leveling data yet",
+              "Nobody has earned XP in this server yet.", [], null, "leveling");
+      }
+      if (!economy) cards += unavailableCardHTML("Profile", "economy");
+      else {
+        var etop = pickArray(economy, ["top"]);
+        cards += etop.length
+          ? profileCardHTML(etop, etop[0], economy.total_coins, "economy")
+          : infoCardHTML("Profile", "No economy data yet",
+              "No coin balances recorded in this server yet.", [], null, "economy");
+      }
+      if (!music) cards += unavailableCardHTML("Music", "music");
+      else if (music.configured === false) {
+        cards += infoCardHTML("Music", "Not configured",
+          music.message || "Music backend is not configured on the bot.",
+          [], null, "music");
+      } else {
+        var np = isObj(music.now_playing) ? music.now_playing : null;
+        var queue = Array.isArray(music.queue) ? music.queue : [];
+        cards += infoCardHTML("Music",
+          np ? (np.title || "Unknown track") : "Nothing playing",
+          np ? (np.author || "Unknown artist") +
+              (music.paused ? " · Paused" : "")
+            : "Join a voice channel and play a song.",
+          [["Queue", fmtNum(queue.length)],
+           ["Volume", music.volume === undefined || music.volume === null
+              ? "—" : fmtNum(music.volume)],
+           ["Requested by", requesterLabel(np) || "—"],
+           ["Voice", music.voice_channel_name ||
+              (isObj(music.voice_channel) ? music.voice_channel.name : null) ||
+              "Not in voice"]],
+          null, "music");
+      }
+      if (!giveaways) cards += unavailableCardHTML("Giveaway", "giveaways");
+      else {
+        var list = pickArray(giveaways, ["giveaways"]);
+        var active = list.filter(function (g) { return !giveawayEnded(g); });
+        cards += active.length ? giveawayCardHTML(active[0], "giveaways")
+          : infoCardHTML("Giveaway", "No active giveaway",
+              giveaways.active !== undefined
+                ? "Active giveaways reported by the bot: " +
+                  fmtNum(giveaways.active) + "."
+                : "Start one in Discord with !gstart.",
+              [], null, "giveaways");
+      }
+      if (!analytics) cards += unavailableCardHTML("Stats", "analytics");
+      else {
+        cards += infoCardHTML("Stats", "Server activity",
+          "Recorded by the bot for this server.",
+          [["Members", fmtNum(analytics.members)],
+           ["Messages", fmtNum(analytics.messages_total)],
+           ["Commands", fmtNum(analytics.commands_executed)]],
+          null, "analytics");
+      }
+      host.innerHTML = '<h3 class="pn-section-title">Live cards</h3>' +
+        '<div class="pn-info-grid">' + cards + "</div>" +
+        '<p class="pn-info-note">Live from the bot API just now. ' +
+        "Tap a card to open its module.</p>" +
+        '<div id="overviewProfile"></div>';
+      var profileRow = null;
+      if (economy) {
+        var etop2 = pickArray(economy, ["top"]);
+        if (etop2.length) profileRow = etop2[0];
+      }
+      if (!profileRow && leveling) {
+        var ltop = pickArray(leveling, ["top"]);
+        if (ltop.length) profileRow = ltop[0];
+      }
+      if (profileRow) {
+        loadFullProfile("overviewProfile", profileRow.user_id,
+          "overview", "Top member profile");
+      }
+      host.querySelectorAll("[data-launch]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          navigate(b.getAttribute("data-launch"));
+        });
+      });
+    });
+  }
+
   function renderOverview(content) {
     return apiGet("/api/overview").then(function (d) {
       if (!stillOn("overview")) return;
       state.overview = d;
-      var html = overviewCards(d);
+      var html = overviewCards(d) +
+        '<div id="liveCards"><h3 class="pn-section-title">Live cards</h3>' +
+        skeletonHTML(3) + "</div>";
       var feats = pickArray(d, ["features"]);
       if (feats.length) {
         html += '<h3 class="pn-section-title">Features</h3><div class="pn-grid">' + feats.map(function (f) {
@@ -1824,6 +2281,7 @@
       content.querySelectorAll("[data-launch]").forEach(function(b){
         b.addEventListener("click",function(){ navigate(b.getAttribute("data-launch")); });
       });
+      loadLiveCards(content);
     });
   }
 
@@ -2466,6 +2924,8 @@
           badge("Updated " + new Date().toLocaleTimeString("en-IN",
             { hour: "numeric", minute: "2-digit" }))) +
         '<div class="pn-grid">' + cards + "</div>" +
+        '<div id="socSection"><h3 class="pn-section-title">' +
+        "Security Operations Center</h3>" + skeletonHTML(2) + "</div>" +
         '<h3 class="pn-section-title">Anti-nuke settings</h3>';
       content.innerHTML = summaryHTML + '<div class="pn-grid">' +
         '<div class="card"><div class="pn-toggle-row"><strong>Anti-nuke</strong>' +
@@ -2556,6 +3016,341 @@
           })
           .catch(function () { $("secRaidmode").checked = !on; });
       });
+      loadSecurityOps();
+    });
+  }
+
+  // Security Operations Center: tracked incidents + bot API security
+  // counts read fresh from the bot incident store via the console
+  // proxy, plus permission changes, health and module states
+  // aggregated server-side (/api/security-ops). Every number below
+  // came from the bot or from this dashboard instance's own
+  // security-event ring; a source that did not answer says so, and
+  // an empty list is shown as empty — never filled with sample
+  // events. There is no score.
+  var socCache = {};   // guildId -> { exp, data }
+  var socInflight = {};
+  function fetchSecurityOps(guildId) {
+    var hit = socCache[guildId];
+    if (hit && Date.now() < hit.exp) return Promise.resolve(hit.data);
+    if (socInflight[guildId]) return socInflight[guildId];
+    var promise = fetch("/api/security-ops?guild_id=" +
+        encodeURIComponent(guildId))
+      .then(function (res) {
+        return res.json().catch(function () { return {}; })
+          .then(function (data) {
+            if (!res.ok) throw new Error(apiError(res.status, data));
+            socCache[guildId] = { exp: Date.now() + 15000, data: data };
+            return data;
+          });
+      }, function () {
+        throw new Error("Could not reach the dashboard server.");
+      });
+    socInflight[guildId] = promise;
+    promise.catch(function () {}).then(function () {
+      if (socInflight[guildId] === promise) delete socInflight[guildId];
+    });
+    return promise;
+  }
+  function socEventRows(events) {
+    return events.map(function (e) {
+      return { when: fmtDate(e.at), event: e.action,
+        actor: e.actor_id || "—", target: e.target_id || "—",
+        detail: e.detail || "—" };
+    });
+  }
+  // Tracked incidents from the bot incident store, read fresh
+  // through the console proxy (never cached) so the status and the
+  // next-step button always reflect the bot's real state. Lifecycle
+  // is strict: open -> acknowledged -> contained -> closed.
+  var INCIDENT_NEXT = { open: ["acknowledged", "Acknowledge"],
+    acknowledged: ["contained", "Mark contained"],
+    contained: ["closed", "Close incident"] };
+  function incidentIdOf(e) {
+    return e.incident_id !== undefined && e.incident_id !== null
+      ? e.incident_id : e.id;
+  }
+  function countCards(counts, labels) {
+    if (!isObj(counts)) return "";
+    var cards = "";
+    Object.keys(counts).forEach(function (key) {
+      var v = counts[key];
+      if (typeof v !== "number" || !isFinite(v)) return;
+      var label = (labels && labels[key]) || key.replace(/_/g, " ")
+        .replace(/^./, function (c) { return c.toUpperCase(); });
+      cards += statCard(label, fmtNum(v));
+    });
+    return cards
+      ? '<div class="stat-grid" style="margin-bottom:14px">' + cards +
+        "</div>" : "";
+  }
+  function incidentSectionHTML(result, page) {
+    var html = "<h4>Tracked incidents</h4>";
+    if (!result || result.error) {
+      return html + emptyHTML("Tracked incidents could not be loaded. " +
+        ((result && result.error) || "") +
+        " No incident state is shown rather than guessed.", "security");
+    }
+    var d = isObj(result.data) ? result.data : {};
+    var incidents = Array.isArray(d.incidents) ? d.incidents : [];
+    html += countCards(d.counts, { open: "Open",
+      acknowledged: "Acknowledged", contained: "Contained",
+      closed: "Closed", total: "Total incidents" });
+    var apiSec = isObj(d.api_security) ? d.api_security : null;
+    html += "<h4>Bot API security events</h4>";
+    if (!apiSec) {
+      html += '<p class="pn-muted">The bot did not report API ' +
+        "security counts with this response.</p>";
+    } else {
+      html += countCards(apiSec.counts, null) ||
+        '<p class="pn-muted">No bot API security counts reported.</p>';
+      var recent = Array.isArray(apiSec.recent) ? apiSec.recent : [];
+      if (recent.length) {
+        html += tableHTML(recent.slice(0, 10).map(function (e) {
+          e = isObj(e) ? e : {};
+          return { when: fmtDate(e.at || e.created_at || e.time),
+            event: e.type || e.event || e.action || "—",
+            status: e.status === undefined || e.status === null
+              ? "—" : e.status,
+            detail: e.detail || e.message || e.reason || "—" };
+        }));
+      }
+    }
+    html += "<h4>Incidents</h4>";
+    if (!incidents.length) {
+      html += emptyHTML("No tracked incidents recorded by the bot " +
+        "for this server.");
+    } else {
+      html += incidents.map(function (e) {
+        e = isObj(e) ? e : {};
+        var id = incidentIdOf(e);
+        var status = String(e.status || "unknown").toLowerCase();
+        var next = INCIDENT_NEXT[status];
+        var title = e.title || e.type || e.category || e.action ||
+          "Incident";
+        var detail = e.detail || e.reason || e.description || "";
+        var meta = [];
+        if (id !== undefined && id !== null) meta.push("Incident #" + id);
+        var actor = e.actor_name || (e.actor_id ? "User " + e.actor_id : null);
+        var target = e.target_name ||
+          (e.target_id ? "User " + e.target_id : null);
+        if (actor) meta.push("Actor: " + actor);
+        if (target) meta.push("Target: " + target);
+        var when = e.created_at || e.at;
+        if (when) meta.push(fmtDate(when));
+        if (e.updated_at) meta.push("Updated " + fmtDate(e.updated_at));
+        return '<div class="card soc-incident"><div class="pn-row" ' +
+          'style="justify-content:space-between;align-items:flex-start">' +
+          "<div><strong>" + esc(title) + "</strong> " +
+          badge(status, status === "closed") +
+          (detail ? '<p class="pn-muted" style="margin:6px 0 0">' +
+            esc(detail) + "</p>" : "") +
+          (meta.length ? '<p class="pn-muted" style="margin:6px 0 0">' +
+            esc(meta.join(" · ")) + "</p>" : "") + "</div>" +
+          (next && id !== undefined && id !== null
+            ? '<button type="button" class="btn btn-primary btn-sm" ' +
+              'data-incident-transition="' + esc(id) +
+              '" data-next-status="' + esc(next[0]) + '">' +
+              esc(next[1]) + "</button>"
+            : "") +
+          '</div><p class="soc-incident-error" role="alert"></p></div>';
+      }).join("");
+    }
+    var total = typeof d.total === "number" ? d.total
+      : (isObj(d.counts) && typeof d.counts.total === "number"
+          ? d.counts.total : null);
+    if (total !== null && total > incidents.length) {
+      html += '<p class="pn-muted">Showing ' + incidents.length +
+        " of " + fmtNum(total) + " tracked incidents (page " + page +
+        ").</p>";
+    }
+    if (page > 1 || (total !== null && page * 20 < total)) {
+      html += '<div class="pn-row" style="margin-top:10px">' +
+        (page > 1
+          ? '<button type="button" class="btn btn-ghost btn-sm" ' +
+            'data-soc-page="' + (page - 1) + '">Previous</button>' : "") +
+        (total !== null && page * 20 < total
+          ? '<button type="button" class="btn btn-ghost btn-sm" ' +
+            'data-soc-page="' + (page + 1) + '">Next</button>' : "") +
+        "</div>";
+    }
+    return html;
+  }
+  function loadSecurityOps(page) {
+    page = page && page > 0 ? page : 1;
+    var guildId = selectedGuildId();
+    var incidentsPromise = apiGet("/api/security/incidents",
+        { page: page, per_page: 20 })
+      .then(function (data) { return { data: data }; },
+        function (err) {
+          if (err && err.stale) throw err;
+          return { error: (err && err.message) ||
+            "The bot incident store did not answer." };
+        });
+    Promise.all([fetchSecurityOps(guildId), incidentsPromise])
+      .then(function (res) {
+      var d = res[0], incidentResult = res[1];
+      var host = $("socSection");
+      if (!host || !stillOn("security") ||
+          selectedGuildId() !== guildId) return;
+      d = isObj(d) ? d : {};
+      var sources = isObj(d.sources) ? d.sources : {};
+      function srcNote(name) {
+        return sources[name] === false
+          ? '<p class="pn-muted">Source unavailable: the bot did not ' +
+            "answer this section, so nothing is shown rather than guessed.</p>"
+          : "";
+      }
+      function yn(v, yes, no) {
+        return v === true ? yes : v === false ? no : "Not reported";
+      }
+      var gw = isObj(d.gateway) ? d.gateway : null;
+      var bk = isObj(d.backup) ? d.backup : null;
+      var queue = isObj(d.queue) ? d.queue : null;
+      var health = '<div class="stat-grid" style="margin-bottom:14px">' +
+        statCard("Gateway", gw ? yn(gw.online, "Online", "Offline")
+          : "Unavailable") +
+        statCard("Latency", gw && gw.latency_ms !== null &&
+          gw.latency_ms !== undefined ? gw.latency_ms + " ms" : "—") +
+        statCard("Bot uptime", gw && gw.uptime_seconds !== null &&
+          gw.uptime_seconds !== undefined ? fmtUptime(gw.uptime_seconds) : "—") +
+        statCard("Music queue", queue
+          ? (queue.length === null || queue.length === undefined
+              ? "—" : queue.length + (queue.playing ? " · playing" : ""))
+          : "Unavailable") +
+        statCard("Database", bk ? yn(bk.database_exists, "Present", "Missing")
+          : "Unavailable") +
+        statCard("Backup snapshot", bk
+          ? yn(bk.snapshot_exists, "Stored", "None yet") : "Unavailable") +
+        statCard("Open mod cases", gw && gw.open_mod_cases !== null &&
+          gw.open_mod_cases !== undefined ? gw.open_mod_cases : "—") +
+        statCard("Open tickets", gw && gw.open_tickets !== null &&
+          gw.open_tickets !== undefined ? gw.open_tickets : "—") +
+        "</div>" + srcNote("overview") + srcNote("backups") +
+        (d.queue_note ? '<p class="pn-muted">' + esc(d.queue_note) + "</p>" : "") +
+        (bk && bk.last_snapshot_at
+          ? '<p class="pn-muted">Last snapshot: ' +
+            esc(fmtDate(bk.last_snapshot_at)) + "</p>" : "") +
+        (bk && bk.database_modified_at
+          ? '<p class="pn-muted">Database last modified: ' +
+            esc(fmtDate(bk.database_modified_at)) + "</p>" : "");
+
+      var incidentHTML = incidentSectionHTML(incidentResult, page);
+
+      var permChanges = Array.isArray(d.permission_changes)
+        ? d.permission_changes : null;
+      var permHTML = "<h4>Permission changes (extra owners, Warden)</h4>" +
+        (permChanges === null ? srcNote("logs")
+          : permChanges.length
+            ? tableHTML(socEventRows(permChanges))
+            : emptyHTML("No permission changes recorded by the bot."));
+
+      var dash = isObj(d.dashboard_events) ? d.dashboard_events : {};
+      var counts = isObj(dash.counts) ? dash.counts : {};
+      var dashHTML = "<h4>Dashboard auth &amp; rate-limit events</h4>" +
+        '<p class="pn-muted">Counts from this dashboard server instance ' +
+        "since " + esc(fmtDate(dash.since)) +
+        " (per-instance, resets on restart; rate-limit store: " +
+        esc(d.rate_limit_backend || "not reported") + "). " +
+        (isObj(d.bot_auth_events) && d.bot_auth_events.note
+          ? esc(d.bot_auth_events.note) : "") + "</p>" +
+        '<div class="stat-grid" style="margin-bottom:14px">' +
+        statCard("Failed auth", counts.failed_auth || 0) +
+        statCard("Permission denied", counts.permission_denied || 0) +
+        statCard("Rate limited", counts.rate_limit || 0) +
+        "</div>" +
+        (Array.isArray(dash.recent) && dash.recent.length
+          ? tableHTML(dash.recent.map(function (e) {
+              return { when: fmtDate(e.at), type: e.type,
+                status: e.status, message: e.message,
+                ref: e.error_id || "—" };
+            }))
+          : '<p class="pn-muted">Recent event detail is shown to the ' +
+            "bot owner only.</p>");
+
+      var modules = Array.isArray(d.modules) ? d.modules : null;
+      var moduleHTML = "<h4>Module health (bot-reported feature states)</h4>" +
+        (modules === null ? srcNote("overview")
+          : modules.length
+            ? '<div class="pn-grid">' + modules.map(function (m) {
+                return '<div class="card"><div class="pn-toggle-row">' +
+                  "<strong>" + esc(m.name || m.key || "Module") + "</strong>" +
+                  badge(m.enabled === true ? "On"
+                    : m.enabled === false ? "Off" : "Not reported",
+                    m.enabled === true) + "</div></div>";
+              }).join("") + "</div>"
+            : emptyHTML("The bot did not report any module states."));
+
+      host.innerHTML = '<h3 class="pn-section-title">' +
+        "Security Operations Center</h3>" +
+        '<p class="pn-muted" style="margin-bottom:12px">Real recorded ' +
+        "events and health for this server, read just now" +
+        (d.generated_at ? " (" + esc(fmtDate(d.generated_at)) + ")" : "") +
+        ". No score, no sample events.</p>" +
+        health + incidentHTML + permHTML + dashHTML + moduleHTML;
+
+      // Raw incident ids (number or string) by their rendered key, so
+      // the transition sends the id exactly as the bot issued it.
+      var rawIds = {};
+      if (incidentResult && isObj(incidentResult.data) &&
+          Array.isArray(incidentResult.data.incidents)) {
+        incidentResult.data.incidents.forEach(function (e) {
+          if (isObj(e)) rawIds[String(incidentIdOf(e))] = incidentIdOf(e);
+        });
+      }
+      host.querySelectorAll("[data-incident-transition]").forEach(
+        function (btn) {
+          btn.addEventListener("click", function () {
+            var key = btn.getAttribute("data-incident-transition");
+            var nextStatus = btn.getAttribute("data-next-status");
+            var label = btn.textContent;
+            var card = btn.closest(".soc-incident");
+            var errEl = card
+              ? card.querySelector(".soc-incident-error") : null;
+            if (errEl) errEl.textContent = "";
+            btn.disabled = true;
+            btn.textContent = "Working…";
+            // No actor_id/guild_id from the browser: the proxy
+            // injects both from the session + selected guild. No
+            // optimistic update — the status only changes when the
+            // bot confirms and the list is re-read fresh.
+            apiPost("/api/security/incidents/transition", {
+              incident_id: rawIds[key] !== undefined ? rawIds[key] : key,
+              status: nextStatus
+            }).then(function (data) {
+              toast((data && data.message) ||
+                "Incident marked " + nextStatus + ".");
+              delete socCache[guildId];
+              if (stillOn("security") &&
+                  selectedGuildId() === guildId) {
+                loadSecurityOps(page);
+              }
+            }).catch(function (err) {
+              btn.disabled = false;
+              btn.textContent = label;
+              var msg = "Not updated: " +
+                ((err && err.message) ||
+                  "the bot rejected the transition.");
+              if (errEl) errEl.textContent = msg;
+              toast(msg, true);
+            });
+          });
+        });
+      host.querySelectorAll("[data-soc-page]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          loadSecurityOps(Number(btn.getAttribute("data-soc-page")) || 1);
+        });
+      });
+    }).catch(function (err) {
+      if (err && err.stale) return;
+      var host = $("socSection");
+      if (!host || !stillOn("security") ||
+          selectedGuildId() !== guildId) return;
+      host.innerHTML = '<h3 class="pn-section-title">' +
+        "Security Operations Center</h3>" +
+        emptyHTML("Security operations data could not be loaded. " +
+          ((err && err.message) || ""), "security");
+      bindRetry(host);
     });
   }
 
@@ -3801,6 +4596,28 @@
       '" id="musicChillToggle">' + (on ? "Turn chill lofi off" : "Turn chill lofi on") +
       "</button></div>";
   }
+  // Music stats cards from the same /api/music/state payload — queue,
+  // volume, loop and voice channel exactly as the bot reports them.
+  function musicStatsHTML(data) {
+    var queue = Array.isArray(data.queue) ? data.queue : [];
+    var channelName = data.voice_channel_name ||
+      (isObj(data.voice_channel) ? data.voice_channel.name : null);
+    var chill = isObj(data.chill) ? data.chill : null;
+    var cards = statCard("Voice channel",
+        data.connected && channelName ? channelName : "Not in voice") +
+      statCard("Queue", fmtNum(queue.length)) +
+      statCard("Volume", data.volume === undefined || data.volume === null
+        ? "—" : fmtNum(data.volume)) +
+      statCard("Loop", data.loop || "off") +
+      statCard("Playback", data.now_playing
+        ? (data.paused ? "Paused" : "Playing") : "Idle");
+    if (chill) {
+      cards += statCard("24/7 chill lofi", chill.enabled ? "On" : "Off");
+    }
+    if (data.backend) cards += statCard("Backend", data.backend);
+    return '<div class="stat-grid" style="margin-bottom:14px">' +
+      cards + "</div>";
+  }
   function drawMusic(content, data) {
     var head = moduleHeadHTML("Music",
       "Play and control music in your voice channels. Soft volume " +
@@ -3808,7 +4625,7 @@
       '<button type="button" class="btn btn-ghost" id="musicRefresh">Refresh</button>');
     if (data.configured === false) {
       var missing = Array.isArray(data.missing_env) ? data.missing_env : [];
-      content.innerHTML = head +
+      content.innerHTML = head + musicStatsHTML(data) +
         '<div class="not-connected"><span class="nc-icon">' + icon("music") + "</span>" +
         "<h3>Music is not configured yet</h3>" +
         "<p>" + esc(data.message ||
@@ -3845,6 +4662,8 @@
       npHTML = '<div class="music-np">' + art +
         '<div style="flex:1 1 220px;min-width:0"><h3 style="margin:0 0 4px">' + title + "</h3>" +
         '<p class="pn-muted" style="margin:0">' + esc(np.author || "Unknown artist") +
+        (requesterLabel(np)
+          ? " · Requested by " + esc(requesterLabel(np)) : "") +
         (data.paused ? " " + badge("Paused", false) : "") + "</p>" +
         '<div class="music-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
         Math.round(pct) + '"><span style="width:' + pct + '%"></span></div>' +
@@ -3857,7 +4676,7 @@
       return '<button type="button" class="btn ' + (primary ? "btn-primary" : "btn-ghost") +
         '" data-music-action="' + action + '"' + (disabled ? " disabled" : "") + ">" + label + "</button>";
     }
-    content.innerHTML = head +
+    content.innerHTML = head + musicStatsHTML(data) +
       '<div class="card" style="margin-bottom:14px"><div class="pn-row" style="justify-content:space-between">' +
       "<h3 style=\"margin:0\">Now playing</h3>" +
       badge(data.connected && channelName ? "In voice: " + channelName : "Not in voice",
@@ -3891,7 +4710,10 @@
       (queue.length ? queue.map(function (t, i) {
         return '<div class="music-queue-row"><div class="music-queue-main">' +
           '<div class="music-queue-title">' + (i + 1) + ". " + esc(t.title || "Unknown") + "</div>" +
-          '<div class="pn-muted">' + esc(t.author || "Unknown artist") + " · " + fmtMs(t.length_ms) + "</div></div>" +
+          '<div class="pn-muted">' + esc(t.author || "Unknown artist") + " · " + fmtMs(t.length_ms) +
+          (requesterLabel(t)
+            ? " · Requested by " + esc(requesterLabel(t)) : "") +
+          "</div></div>" +
           '<button type="button" class="btn btn-ghost btn-sm" data-music-remove="' + i +
           '" aria-label="Remove ' + esc(t.title || "track") + ' from queue">Remove</button></div>';
       }).join("") : emptyHTML("The queue is empty.")) + "</div>";
@@ -3913,10 +4735,9 @@
     function play() {
       var query = $("musicQuery").value.trim();
       if (!query) { toast("Type a song name or link first.", true); return; }
-      var body = { action: "play", query: query };
-      var actorId = state.user && (state.user.id || state.user.uid);
-      if (actorId) body.actor_id = String(actorId);
-      control(body, "Added to queue.");
+      // No actor_id: the server sets _actor_id from the Discord
+      // session; the browser must never assert identity.
+      control({ action: "play", query: query }, "Added to queue.");
     }
     $("musicPlay").addEventListener("click", play);
     $("musicQuery").addEventListener("keydown", function (e) {
@@ -4245,16 +5066,110 @@
         '<div class="pn-row"><select class="pn-input" id="levelChannelSelect" style="flex:1 1 220px;width:auto">' +
         opts + '</select>' +
         '<button type="button" class="btn btn-primary" id="levelChannelSave">Save channel</button></div></div>' +
-        '<h3 class="pn-section-title">Leaderboard</h3>' +
-        (top.length ? tableHTML(top) : emptyHTML("No leveling data yet.")) +
+        '<h3 class="pn-section-title">Rank cards</h3>' +
+        (top.length
+          ? '<div class="pn-info-grid">' + top.map(function (row) {
+              return rankCardHTML(top, row);
+            }).join("") + "</div>" +
+            (top.some(hasUserName) ? ""
+              : '<p class="pn-info-note">No usernames were reported ' +
+                "for these ranks, so cards show the real user ID " +
+                "instead of a guessed name.</p>") +
+            '<div id="levelingProfile"></div>' 
+          : emptyHTML("No leveling data yet — nobody has earned XP " +
+              "in this server.")) +
+        '<h3 class="pn-section-title">Level roles</h3>' +
         (Array.isArray(d.level_roles) && d.level_roles.length
-          ? '<h3 class="pn-section-title">Level roles</h3>' + tableHTML(d.level_roles) : "");
+          ? tableHTML(d.level_roles)
+          : emptyHTML("No level roles reported by the bot."));
+      if (top.length) {
+        loadFullProfile("levelingProfile", top[0].user_id, "leveling",
+          "Top ranked profile");
+      }
       $("levelChannelSave").addEventListener("click", function () {
         postToast("/api/config/leveling",
           { channel_id: $("levelChannelSelect").value },
           "Level channel saved.").then(function () { renderLeveling(content); })
           .catch(function () {});
       });
+    });
+  }
+
+  // ---------------------------------------------------------- economy
+  // Profile cards from GET /api/economy (enriched top balances) plus
+  // the richest member's full profile from GET /api/profile. Fields
+  // the bot has not stored come back null and are omitted.
+  function renderEconomy(content) {
+    return apiGet("/api/economy").then(function (d) {
+      if (!stillOn("economy")) return;
+      d = isObj(d) ? d : {};
+      var top = pickArray(d, ["top"]);
+      var stats = "";
+      if (d.total_coins !== undefined) {
+        stats += statCard("Total coins", fmtNum(d.total_coins));
+      }
+      if (d.accounts !== undefined) {
+        stats += statCard("Accounts", fmtNum(d.accounts));
+      }
+      if (top.length) {
+        stats += statCard("Richest balance", fmtNum(top[0].balance));
+      }
+      content.innerHTML = moduleHeadHTML("Economy",
+          "Coins, balances and the richest members, live from the bot.") +
+        (stats ? '<div class="stat-grid" style="margin-bottom:14px">' +
+          stats + "</div>" : "") +
+        '<h3 class="pn-section-title">Profile cards</h3>' +
+        (top.length
+          ? '<div class="pn-info-grid">' + top.map(function (row) {
+              return profileCardHTML(top, row, d.total_coins);
+            }).join("") + "</div>"
+          : emptyHTML("No economy data yet — no coin balances " +
+              "recorded in this server.")) +
+        '<div id="economyProfile"></div>';
+      if (top.length) {
+        loadFullProfile("economyProfile", top[0].user_id, "economy",
+          "Richest member profile");
+      }
+    });
+  }
+
+  // ---------------------------------------------------------- giveaways
+  // Giveaway cards from GET /api/giveaways (latest 50 rows + active
+  // count), host/winners enriched. Entrants is null when the bot
+  // does not store it and renders as "—".
+  function renderGiveaways(content) {
+    return apiGet("/api/giveaways").then(function (d) {
+      if (!stillOn("giveaways")) return;
+      d = isObj(d) ? d : {};
+      var list = pickArray(d, ["giveaways"]);
+      var active = list.filter(function (g) { return !giveawayEnded(g); });
+      var ended = list.filter(giveawayEnded);
+      var stats = "";
+      if (d.active !== undefined) {
+        stats += statCard("Active giveaways", fmtNum(d.active));
+      }
+      stats += statCard("Shown here", fmtNum(list.length));
+      content.innerHTML = moduleHeadHTML("Giveaways",
+          "Active and recent giveaways, live from the bot. Start one " +
+          "in Discord with !gstart.") +
+        '<div class="stat-grid" style="margin-bottom:14px">' + stats +
+        "</div>" +
+        (list.length
+          ? (active.length
+              ? '<h3 class="pn-section-title">Active</h3>' +
+                '<div class="pn-info-grid">' + active.map(function (g) {
+                  return giveawayCardHTML(g);
+                }).join("") + "</div>"
+              : emptyHTML("No active giveaway right now.")) +
+            (ended.length
+              ? '<h3 class="pn-section-title">Ended</h3>' +
+                '<div class="pn-info-grid">' + ended.map(function (g) {
+                  return giveawayCardHTML(g);
+                }).join("") + "</div>"
+              : "")
+          : emptyHTML("No giveaways found for this server yet.")) +
+        '<p class="pn-info-note">Entrants shows "—" when the bot ' +
+        "has not stored an entrant count for that giveaway.</p>";
     });
   }
 
@@ -4300,11 +5215,29 @@
       var series = isObj(d.series) ? d.series : {};
       var html = moduleHeadHTML("Analytics",
         "Real activity recorded by the bot — members, commands, messages, joins and tickets.");
-      html += '<div class="stat-grid" style="margin-bottom:14px">' +
-        statCard("Members", fmtNum(d.members)) +
+      // Stats cards: every total the analytics API really returns.
+      var stats = statCard("Members", fmtNum(d.members)) +
         statCard("Commands executed", fmtNum(d.commands_executed)) +
         statCard("Messages tracked", fmtNum(d.messages_total)) +
-        statCard("Tickets", fmtNum(d.tickets_total)) + "</div>";
+        statCard("Tickets", fmtNum(d.tickets_total));
+      if (d.voice_seconds_total !== undefined) {
+        stats += statCard("Voice time tracked",
+          fmtUptime(d.voice_seconds_total));
+      }
+      if (d.economy_total !== undefined) {
+        stats += statCard("Coins in economy", fmtNum(d.economy_total));
+      }
+      if (d.cases_total !== undefined) {
+        stats += statCard("Mod cases", fmtNum(d.cases_total));
+      }
+      if (d.suggestions_total !== undefined) {
+        stats += statCard("Suggestions", fmtNum(d.suggestions_total));
+      }
+      if (d.giveaways_total !== undefined) {
+        stats += statCard("Giveaways run", fmtNum(d.giveaways_total));
+      }
+      html += '<div class="stat-grid" style="margin-bottom:14px">' +
+        stats + "</div>";
       html += '<div class="pn-chart-grid">' +
         barChartHTML("Members", series.members, "Daily member count snapshot.") +
         barChartHTML("Commands per day", series.commands) +
@@ -4313,13 +5246,28 @@
         barChartHTML("Tickets per day", series.tickets) +
         "</div>";
       var top = pickArray(d, ["top_commands"]);
-      if (top.length) {
-        html += '<h3 class="pn-section-title">Top commands</h3>' + tableHTML(top);
-      }
+      html += '<h3 class="pn-section-title">Top commands</h3>' +
+        (top.length
+          ? '<div class="pn-info-grid">' + top.map(function (c, i) {
+              return infoCardHTML("Stats", "!" + (c.name || "command"),
+                "Command #" + (i + 1) + " by use in this server",
+                [["Uses", fmtNum(c.count !== undefined ? c.count : c.uses)]]);
+            }).join("") + "</div>"
+          : emptyHTML("No command usage recorded yet."));
       var chatters = pickArray(d, ["top_chatters"]);
-      if (chatters.length) {
-        html += '<h3 class="pn-section-title">Top chatters</h3>' + tableHTML(chatters);
-      }
+      html += '<h3 class="pn-section-title">Top chatters</h3>' +
+        (chatters.length
+          ? '<div class="pn-info-grid">' + chatters.map(function (c, i) {
+              return infoCardHTML("Stats", userLabel(c),
+                userSub(c, "Chatter #" + (i + 1) + " in this server"),
+                [["Messages",
+                  fmtNum(c.count !== undefined ? c.count : c.messages)]],
+                null, null, userAvatar(c));
+            }).join("") + "</div>" +
+            (chatters.some(hasUserName) ? ""
+              : '<p class="pn-info-note">No usernames were reported ' +
+                "for these chatters, so cards show the real user ID.</p>")
+          : emptyHTML("No message activity recorded yet."));
       content.innerHTML = html;
     });
   }
@@ -4338,11 +5286,11 @@
     automod: renderAutomod,
     roles: renderRoles,
     leveling: renderLeveling,
-    giveaways: genericModule("giveaways", "/api/giveaways", ["giveaways", "active"], "No giveaways found.", false),
+    giveaways: renderGiveaways,
     suggestions: genericModule("suggestions", "/api/suggestions", ["suggestions"], "No suggestions yet.", true),
     logs: genericModule("logs", "/api/logs", ["logs", "entries", "events"], "No log entries yet.", true),
     analytics: renderAnalytics,
-    economy: genericModule("economy", "/api/economy", ["leaderboard", "top", "users", "balances"], "No economy data yet.", true),
+    economy: renderEconomy,
     automations: genericModule("automations", "/api/automations", ["automations", "items", "faq"], "No automations configured yet.", true),
     backups: renderBackups,
     ai: renderAI,

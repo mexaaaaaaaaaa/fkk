@@ -12,6 +12,11 @@ const lib = require("./_lib");
 const { isBotOwner } = require("./console-proxy");
 
 module.exports = async (req, res) => {
+  if (req.method !== "GET" && req.method !== "POST") {
+    res.setHeader("Allow", "GET, POST");
+    return lib.sendError(res, 405, "Method not allowed.");
+  }
+  if (!lib.guardRequestSize(req, res)) return;
   const session = await lib.requireSession(req, res);
   if (!session) return;
   if (req.method === "POST" && (!lib.csrfOk(req) || !lib.jsonContentTypeOk(req))) {
@@ -20,11 +25,14 @@ module.exports = async (req, res) => {
   if (!await lib.rateLimitOk(req, "members", 60, 60 * 1000, session.uid)) {
     return lib.tooMany(res, req);
   }
+  const { origin } = lib.requestOrigin(req);
+  const url = new URL(req.url, origin);
+  if (!lib.onlyQueryParams(url, ["action"])) {
+    return lib.sendError(res, 400, "Unexpected query parameters.");
+  }
   if (!(await isBotOwner(session))) {
     return lib.sendError(res, 403, "Member backup is available to the bot owner only.");
   }
-  const { origin } = lib.requestOrigin(req);
-  const url = new URL(req.url, origin);
 
   try {
     if (req.method === "GET") {
@@ -42,6 +50,11 @@ module.exports = async (req, res) => {
     if (req.method === "POST") {
       const body = await lib.readJsonBody(req);
       if (!body) return lib.sendError(res, 400, "Request body must be a valid JSON object.");
+      for (const key of Object.keys(body)) {
+        if (key !== "action" && key !== "guild_id") {
+          return lib.sendError(res, 400, "Unexpected field in request body.");
+        }
+      }
       if (body.action === "restore") {
         const guildId = String(body.guild_id || "");
         if (!lib.isSnowflake(guildId)) {

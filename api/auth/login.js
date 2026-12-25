@@ -21,6 +21,7 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "GET");
     return lib.sendError(res, 405, "Method not allowed.");
   }
+  if (!lib.guardRequestSize(req, res)) return;
   if (!await lib.rateLimitOk(req, "auth-login", 30, 60 * 1000)) return lib.tooMany(res, req);
   const clientId = process.env.DISCORD_CLIENT_ID;
   if (!clientId || !lib.sessionSecretOk()) {
@@ -32,6 +33,9 @@ module.exports = async (req, res) => {
 
   const { origin } = lib.requestOrigin(req);
   const url = new URL(req.url, origin);
+  if (!lib.onlyQueryParams(url, ["guild", "nonce"])) {
+    return lib.sendError(res, 400, "Unexpected query parameters.");
+  }
   const guildParam = url.searchParams.get("guild") || "";
   if (guildParam && !lib.isSnowflake(guildParam)) {
     return lib.sendError(res, 400, "That verification link is invalid.");

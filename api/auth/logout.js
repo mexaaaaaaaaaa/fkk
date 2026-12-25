@@ -14,6 +14,8 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "POST");
     return lib.sendError(res, 405, "Method not allowed.");
   }
+  // Logout takes no body; refuse anything beyond a token amount.
+  if (!lib.guardRequestSize(req, res, 16 * 1024)) return;
   if (!lib.csrfOk(req) || !lib.jsonContentTypeOk(req)) {
     return lib.sendError(res, 403, "Request blocked: it did not come from this site.");
   }

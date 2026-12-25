@@ -27,6 +27,12 @@ function setProtectiveHeaders(res) {
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  res.setHeader("Strict-Transport-Security",
+    "max-age=31536000; includeSubDomains");
   // Transcript HTML is bot-generated from user messages and served on the
   // dashboard origin. Sandbox it so any script inside a transcript cannot
   // run with dashboard-origin privileges (styles/images still render).
@@ -97,7 +103,13 @@ module.exports = async (req, res) => {
       "Transcripts can only be opened with a normal browser link.");
   }
 
+  if (String(req.url || "").length > 4096) {
+    return errorPage(req, res, 414, "Link too long",
+      "This transcript link is not valid. Please ask the server staff for a new one.");
+  }
   if (!await lib.rateLimitOk(req, "transcript", 60, 60 * 1000)) {
+    if (req._rateRetryAfter) res.setHeader("Retry-After", String(req._rateRetryAfter));
+    lib.recordSecurityEvent("rate_limit", 429, "Transcript rate limit", null);
     return errorPage(req, res, 429, "Too many requests",
       "Please wait a moment and open the transcript link again.");
   }

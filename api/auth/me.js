@@ -12,6 +12,11 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "GET");
     return lib.sendError(res, 405, "Method not allowed.");
   }
+  if (!lib.guardRequestSize(req, res)) return;
+  const { origin } = lib.requestOrigin(req);
+  if (!lib.onlyQueryParams(new URL(req.url, origin), [])) {
+    return lib.sendError(res, 400, "Unexpected query parameters.");
+  }
   const session = await lib.requireSession(req, res);
   if (!session) return;
   if (!await lib.rateLimitOk(req, "auth-me", 120, 60 * 1000, session.uid)) {

@@ -26,9 +26,13 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "GET");
     return lib.sendError(res, 405, "Method not allowed.");
   }
+  if (!lib.guardRequestSize(req, res)) return;
   if (!await lib.rateLimitOk(req, "public", 120, 60 * 1000)) return lib.tooMany(res, req);
   const { origin } = lib.requestOrigin(req);
   const url = new URL(req.url, origin);
+  if (!lib.onlyQueryParams(url, ["path"])) {
+    return lib.sendError(res, 400, "Unexpected query parameters.");
+  }
   const name = url.searchParams.get("path") || "";
   const target = PUBLIC_PATHS[name];
   if (!target) return lib.sendError(res, 400, "Unknown public endpoint.");
@@ -48,12 +52,28 @@ module.exports = async (req, res) => {
     if (botRes.ok && botRes.data && typeof botRes.data === "object" &&
         !botRes.data.error) {
       cache.set(name, {
-        exp: Date.now() + target.ttlMs, status: botRes.status, data: botRes.data
+        exp: Date.now() + target.ttlMs, storedAt: Date.now(),
+        status: botRes.status, data: botRes.data
       });
+    }
+    // Stale-if-error: a bot outage serves the last real payload (still
+    // labelled with its normal cache headers) instead of an error page
+    // hero — but only within 10 minutes, never ancient numbers.
+    if (!botRes.ok && hit && Date.now() - hit.storedAt < 10 * 60 * 1000) {
+      res.setHeader("X-Petalnodes-Cache", "stale");
+      return lib.proxyBotResponse(res,
+        { ok: true, status: hit.status, data: hit.data },
+        { cacheControl: target.cacheControl });
     }
     return lib.proxyBotResponse(res, botRes,
       { cacheControl: target.cacheControl });
   } catch (err) {
+    if (hit && Date.now() - hit.storedAt < 10 * 60 * 1000) {
+      res.setHeader("X-Petalnodes-Cache", "stale");
+      return lib.proxyBotResponse(res,
+        { ok: true, status: hit.status, data: hit.data },
+        { cacheControl: target.cacheControl });
+    }
     return lib.sendError(res, 502,
       "Could not reach the bot API. Please try again shortly.",
       "public proxy failed: " + err.message);

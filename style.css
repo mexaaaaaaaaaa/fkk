@@ -571,3 +571,46 @@ input,select,textarea{color-scheme:dark}
 .autorole-status{margin:.6rem 0 0;font-size:.92rem}
 .autorole-status.error{color:var(--bad)}
 .autorole-status.ok{color:var(--ok)}
+
+/* Security Operations Center (inside Security Center) */
+#socSection h4{font-size:1rem;font-weight:650;margin:1.6rem 0 .7rem;color:var(--ink)}
+#socSection .pn-table-wrap{margin-bottom:.6rem}
+#socSection .empty{margin-bottom:.6rem}
+
+/* Info cards (rank / profile / music / giveaway / stats) — charcoal +
+   baby pink, minimal, no neon. Every value comes from the bot API. */
+.pn-info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
+.pn-info-card{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:18px;padding:1.15rem 1.25rem;min-width:0}
+button.pn-info-card{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer;transition:border-color .18s,transform .18s}
+button.pn-info-card:hover{border-color:var(--line-strong);border-left-color:var(--accent);transform:translateY(-2px)}
+.pn-info-kind{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 .35rem}
+.pn-info-title{font-size:1.08rem;font-weight:650;letter-spacing:-.01em;margin:0;overflow-wrap:anywhere}
+.pn-info-sub{color:var(--muted);font-size:.9rem;margin:.25rem 0 0;overflow-wrap:anywhere}
+.pn-info-rows{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;margin-top:.9rem}
+.pn-info-rows>div{min-width:0}
+.pn-info-rows span{display:block;font-size:.7rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pn-info-rows strong{display:block;font-size:1rem;font-weight:650;margin-top:.15rem;overflow-wrap:anywhere}
+.pn-progress{height:7px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:.9rem}
+.pn-progress>span{display:block;height:100%;background:var(--accent);border-radius:99px}
+.pn-progress-label{color:var(--muted);font-size:.82rem;margin:.4rem 0 0}
+.pn-info-note{color:var(--muted);font-size:.88rem;margin:.8rem 0 0}
+.pn-info-head{display:flex;gap:.8rem;align-items:center;min-width:0}
+.pn-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:1px solid var(--line)}
+.pn-avatar-fallback{display:inline-flex;align-items:center;justify-content:center;background:var(--accent-soft,var(--surface));color:var(--accent);font-weight:700;font-size:1.05rem}
+.pn-profile-full{margin-top:14px}
+.pn-profile-rows{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.soc-incident{margin-bottom:10px}
+.soc-incident-error{color:var(--danger,#e5484d);font-size:.88rem;margin:8px 0 0}
+.soc-incident-error:empty{display:none}
+
+/* Recreation layer (approved preview, merged onto current design):
+   Emil motion + tools overflow fix. */
+.tool-card h3{display:flex;align-items:center;gap:.55rem;font-size:1.05rem}
+.tool-card h3 svg{width:20px;height:20px;flex:none;color:var(--accent)}
+.tools-grid{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.tool-card{min-width:0}
+.btn:active{transform:scale(.97)}
+@media (hover:none){
+  .module-card:hover,.feature-card:hover,.cmd-card:hover,.server-card:hover,button.pn-info-card:hover{transform:none}
+}
+.copy-row{display:flex;flex-wrap:wrap;gap:.5rem}

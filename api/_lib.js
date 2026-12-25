@@ -129,36 +129,80 @@ function clearCookieBothNames(req, res, base) {
 }
 
 const MAX_BODY_BYTES = 512 * 1024;
+const MAX_URL_LENGTH = 4096;
+// Declared Content-Length, or null when absent/unparseable. A declared
+// length over the cap is rejected before a single byte is read, so an
+// oversized upload cannot make the function buffer it first.
+function declaredBodyBytes(req) {
+  const raw = req.headers && req.headers["content-length"];
+  if (raw === undefined) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : -1;
+}
+// Size guard for every handler, including ones that never read a body
+// (logout, GETs): an absurd URL or a declared body over the cap is
+// refused up front. Returns true when the request may proceed.
+function guardRequestSize(req, res, maxBodyBytes) {
+  if (String(req.url || "").length > MAX_URL_LENGTH) {
+    sendError(res, 414, "Request URL is too long.");
+    return false;
+  }
+  const declared = declaredBodyBytes(req);
+  if (declared === -1 || declared > (maxBodyBytes || MAX_BODY_BYTES)) {
+    sendError(res, 413, "Request body is too large.");
+    return false;
+  }
+  return true;
+}
+// Strict query schema: only the listed parameters, each at most once.
+// Anything else (smuggled guild_id, duplicated path, tracking junk on a
+// sensitive endpoint) is a 400, never silently ignored.
+function onlyQueryParams(url, allowed) {
+  const seen = new Set();
+  for (const key of url.searchParams.keys()) {
+    if (!allowed.includes(key) || seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
+}
 // Resolves to a plain object, {} for an empty body, or null when the body
-// is malformed, not a JSON object, or too large. Callers must 400 on null
-// instead of proxying an empty/garbage payload to the bot.
+// is malformed, not a JSON object, or too large (counted in bytes, not
+// UTF-16 code units). Callers must 400 on null instead of proxying an
+// empty/garbage payload to the bot.
 function readJsonBody(req) {
+  const declared = declaredBodyBytes(req);
+  if (declared === -1 || declared > MAX_BODY_BYTES) return Promise.resolve(null);
   if (req.body && typeof req.body === "object") {
     if (Array.isArray(req.body)) return Promise.resolve(null);
     try {
-      if (JSON.stringify(req.body).length > MAX_BODY_BYTES) return Promise.resolve(null);
+      if (Buffer.byteLength(JSON.stringify(req.body), "utf8") > MAX_BODY_BYTES) {
+        return Promise.resolve(null);
+      }
     } catch (e) { return Promise.resolve(null); }
     return Promise.resolve(req.body);
   }
   if (typeof req.body === "string" && req.body) {
-    if (req.body.length > MAX_BODY_BYTES) return Promise.resolve(null);
+    if (Buffer.byteLength(req.body, "utf8") > MAX_BODY_BYTES) return Promise.resolve(null);
     try {
       const parsed = JSON.parse(req.body);
       return Promise.resolve(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null);
     } catch (e) { return Promise.resolve(null); }
   }
   return new Promise((resolve) => {
-    let data = "";
+    const chunks = [];
+    let total = 0;
     let done = false;
     const finish = (v) => { if (!done) { done = true; resolve(v); } };
     req.on("data", (chunk) => {
-      data += chunk;
-      if (data.length > MAX_BODY_BYTES) { finish(null); req.destroy(); }
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      total += buf.length;
+      if (total > MAX_BODY_BYTES) { finish(null); req.destroy(); return; }
+      chunks.push(buf);
     });
     req.on("end", () => {
-      if (!data) return finish({});
+      if (!total) return finish({});
       try {
-        const parsed = JSON.parse(data);
+        const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         finish(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null);
       } catch (e) { finish(null); }
     });
@@ -174,11 +218,31 @@ function jsonContentTypeOk(req) {
   return ct.startsWith("application/json");
 }
 
+// Defence-in-depth headers on every API response, set here in code so
+// they hold even if the platform header config (vercel.json) is ever
+// dropped or does not apply to a function route. JSON/redirect
+// responses need no subresources at all, hence default-src 'none'.
+function applySecurityHeaders(res) {
+  res.setHeader("Content-Security-Policy",
+    "default-src 'none'; base-uri 'none'; form-action 'none'; " +
+    "frame-ancestors 'none'");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+  res.setHeader("Strict-Transport-Security",
+    "max-age=31536000; includeSubDomains");
+}
+
 function sendJson(res, status, obj, cacheControl) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", cacheControl || "no-store");
-  res.setHeader("X-Content-Type-Options", "nosniff");
+  applySecurityHeaders(res);
   res.end(JSON.stringify(obj));
 }
 
@@ -202,13 +266,57 @@ function sendError(res, status, message, detail) {
     console.error("[" + id + "] HTTP " + status + " " +
       redactForLog(detail || message));
   }
+  // Real security telemetry for the Security Operations Center: auth
+  // failures, permission denials and rate-limit hits on THIS dashboard
+  // instance. Only the generic client message + status + error_id are
+  // kept — no user ids, IPs, guild ids or detail strings.
+  if (status === 401 || status === 403 || status === 429) {
+    recordSecurityEvent(
+      status === 401 ? "failed_auth"
+        : status === 429 ? "rate_limit" : "permission_denied",
+      status, message, id);
+  }
   return sendJson(res, status, { error: message, error_id: id });
+}
+
+// Per-instance ring buffer of dashboard security events (see sendError).
+// Honest scope: it lives in this serverless instance's memory, resets
+// on cold start, and other instances keep their own. The SOC labels it
+// exactly that way; it is never presented as a global audit log.
+const SECURITY_EVENT_CAP = 200;
+const securityEvents = [];
+const securityEventsSince = new Date().toISOString();
+function recordSecurityEvent(type, status, message, id) {
+  securityEvents.push({
+    type, status,
+    message: String(message || "").slice(0, 160),
+    error_id: id || null,
+    at: new Date().toISOString()
+  });
+  if (securityEvents.length > SECURITY_EVENT_CAP) {
+    securityEvents.splice(0, securityEvents.length - SECURITY_EVENT_CAP);
+  }
+}
+function securityEventSnapshot(includeRecent) {
+  const counts = { failed_auth: 0, permission_denied: 0, rate_limit: 0 };
+  for (const e of securityEvents) {
+    if (counts[e.type] !== undefined) counts[e.type] += 1;
+  }
+  const out = {
+    scope: "dashboard-instance",
+    since: securityEventsSince,
+    retained: securityEvents.length,
+    counts
+  };
+  if (includeRecent) out.recent = securityEvents.slice(-30).reverse();
+  return out;
 }
 
 function redirect(res, location) {
   res.statusCode = 302;
   res.setHeader("Location", location);
   res.setHeader("Cache-Control", "no-store");
+  applySecurityHeaders(res);
   res.end();
 }
 
@@ -220,10 +328,24 @@ function redirect(res, location) {
 // (non-browser clients) are left to the session + JSON content-type
 // checks. SameSite=Lax already blocks classic cross-site POSTs.
 function csrfOk(req) {
+  const own = requestOrigin(req).origin;
   const origin = req.headers.origin;
-  if (origin) return origin === requestOrigin(req).origin;
+  if (origin && origin !== own) return false;
+  // Contradictory signals are treated as hostile: a same-origin Origin
+  // with a cross-site Sec-Fetch-Site (or vice versa) never comes from
+  // a real browser on this site.
   const site = String(req.headers["sec-fetch-site"] || "").toLowerCase();
   if (site && site !== "same-origin" && site !== "none") return false;
+  if (!origin) {
+    // No Origin (older browser / non-browser client): a Referer, when
+    // present, must still be this site.
+    const referer = String(req.headers.referer || req.headers.referrer || "");
+    if (referer) {
+      try {
+        if (new URL(referer).origin !== own) return false;
+      } catch (e) { return false; }
+    }
+  }
   return true;
 }
 
@@ -236,16 +358,25 @@ function csrfOk(req) {
 // API, so every serverless instance shares one quota. No npm
 // dependency: one pipeline request (INCR + PEXPIRE NX + PTTL).
 //
-// Limitation, honestly: with neither env pair set there is no shared
-// store available to this deployment, so the fallback is a
-// per-instance in-memory map — each warm serverless instance keeps
-// its own counters, so the effective limit is roughly
-// (limit x instance count). That is a brake against abuse, not a
-// hard quota. The same fallback applies if the KV store is
-// unreachable, so a KV outage degrades the limit instead of taking
-// the dashboard down; the outage is logged once per instance.
+// Shared store (KV alternative): with RATE_LIMIT_BACKEND=bot the bot
+// process itself is the shared store — POST /api/ratelimit/check on the
+// bot API keeps token buckets in its SQLite api_rate_limits table, so
+// every serverless instance shares one quota without a Marketplace
+// Redis. Only a SHA-256 digest of bucket+caller crosses the wire,
+// never a raw IP or user id. Explicit opt-in env = kill switch:
+// unset it and the dashboard is back on per-instance limits.
+//
+// Limitation, honestly: with neither KV nor the bot backend enabled
+// there is no shared store, so the fallback is a per-instance
+// in-memory map — each warm serverless instance keeps its own
+// counters, so the effective limit is roughly (limit x instance
+// count). That is a brake against abuse, not a hard quota. The same
+// fallback applies if the shared store is unreachable, so an outage
+// degrades the limit instead of taking the dashboard down; the
+// outage is logged once per instance.
 const rateBuckets = new Map();
 let kvFallbackLogged = false;
+let botRlFallbackLogged = false;
 function clientIp(req) {
   // x-real-ip is set by the platform edge; x-forwarded-for is the fallback.
   const real = String(req.headers["x-real-ip"] || "").split(",")[0].trim();
@@ -265,8 +396,18 @@ function kvConfig() {
   } catch (e) { return null; }
   return { url: url.replace(/\/+$/, ""), token };
 }
+function botRlConfig() {
+  if (String(process.env.RATE_LIMIT_BACKEND || "").trim() !== "bot") {
+    return null;
+  }
+  const token = process.env.DASHBOARD_TOKEN || "";
+  if (!token) return null;
+  return { url: botApiUrl(), token };
+}
 function rateLimitBackend() {
-  return kvConfig() ? "shared-kv" : "per-instance-memory";
+  if (kvConfig()) return "shared-kv";
+  if (botRlConfig()) return "shared-bot";
+  return "per-instance-memory";
 }
 function rateLimitMemoryOk(req, key, limit, windowMs) {
   const now = Date.now();
@@ -313,6 +454,33 @@ async function rateLimitKvOk(req, kv, key, limit, windowMs) {
   }
   return true;
 }
+async function rateLimitBotOk(req, cfg, key, limit, windowMs) {
+  const digest = crypto.createHash("sha256").update(key).digest("hex")
+    .slice(0, 32);
+  const res = await fetchWithTimeout(cfg.url + "/api/ratelimit/check", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Dashboard-Token": cfg.token
+    },
+    body: JSON.stringify({ key: digest, limit, window_ms: windowMs })
+  }, 1200);
+  if (!res.ok) {
+    throw new Error("bot rate-limit store returned HTTP " + res.status);
+  }
+  const data = await res.json().catch(() => null);
+  if (!data || typeof data.allowed !== "boolean") {
+    throw new Error("bot rate-limit store returned no verdict");
+  }
+  if (!data.allowed) {
+    const retry = Number(data.retry_after);
+    req._rateRetryAfter = Math.max(1,
+      isFinite(retry) && retry > 0 ? Math.ceil(retry)
+        : Math.ceil(windowMs / 1000));
+    return false;
+  }
+  return true;
+}
 async function rateLimitOk(req, bucket, limit, windowMs, callerId) {
   const key = bucket + ":" + (callerId || clientIp(req));
   const kv = kvConfig();
@@ -323,7 +491,20 @@ async function rateLimitOk(req, bucket, limit, windowMs, callerId) {
       if (!kvFallbackLogged) {
         kvFallbackLogged = true;
         console.error("[rate-limit] shared KV store unavailable, " +
-          "falling back to per-instance limits: " + redactForLog(err.message));
+          "falling back: " + redactForLog(err.message));
+      }
+    }
+  }
+  const botCfg = botRlConfig();
+  if (botCfg) {
+    try {
+      return await rateLimitBotOk(req, botCfg, key, limit, windowMs);
+    } catch (err) {
+      if (!botRlFallbackLogged) {
+        botRlFallbackLogged = true;
+        console.error("[rate-limit] bot rate-limit store unavailable, " +
+          "falling back to per-instance limits: " +
+          redactForLog(err.message));
       }
     }
   }
@@ -565,11 +746,40 @@ async function fetchWithTimeout(url, options, timeoutMs) {
   }
 }
 
+// Discord snowflakes exceed Number.MAX_SAFE_INTEGER; the bot returns
+// some ids as JSON numbers (SQLite integers). A plain JSON.parse would
+// silently round them (…001 -> …000) and the dashboard would display
+// a wrong user/guild id. Parse with a source reviver (Node >=21) that
+// keeps unsafe integers as exact decimal strings; on older runtimes
+// without context.source this degrades to plain JSON.parse.
+function parseJsonPreservingIds(text) {
+  return JSON.parse(text, (key, value, context) => {
+    if (typeof value === "number" && !Number.isSafeInteger(value) &&
+        context && typeof context.source === "string" &&
+        /^-?\d+$/.test(context.source)) {
+      return context.source;
+    }
+    return value;
+  });
+}
+async function readJsonResponse(res) {
+  try {
+    if (typeof res.text === "function") {
+      const text = await res.text();
+      if (!text) return null;
+      return parseJsonPreservingIds(text);
+    }
+    return await res.json();
+  } catch (e) {
+    return null;
+  }
+}
+
 async function discordFetch(path, accessToken) {
   const res = await fetchWithTimeout(DISCORD_API + path, {
     headers: { Authorization: "Bearer " + accessToken }
   });
-  const data = await res.json().catch(() => null);
+  const data = await readJsonResponse(res);
   return { ok: res.ok, status: res.status, data };
 }
 
@@ -627,20 +837,34 @@ async function botFetch(path, options) {
     headers,
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
   });
-  const data = await res.json().catch(() => null);
+  const data = await readJsonResponse(res);
   return { ok: res.ok, status: res.status, data };
 }
 
 const SENSITIVE_KEYS = new Set([
   "stack", "traceback", "password", "secret", "client_secret",
-  "access_token", "refresh_token", "dashboard_token"
+  "access_token", "refresh_token", "dashboard_token",
+  "bot_token", "authorization", "cookie", "session", "api_key",
+  "apikey", "private_key", "nonce", "verify_nonce", "code_verifier"
 ]);
+function isSensitiveKey(key) {
+  const k = String(key).toLowerCase();
+  // Transcript link tokens are the admin-facing product (guild-filtered
+  // list, link is the credential by design) — not a bot secret.
+  if (k === "token" || k === "transcript_token") return false;
+  return SENSITIVE_KEYS.has(k) ||
+    k.endsWith("_token") || k.endsWith("_secret") ||
+    k.endsWith("_password") || k.endsWith("_api_key");
+}
 function stripSensitive(value, depth) {
-  if (!value || typeof value !== "object" || depth > 4) return value;
+  if (!value || typeof value !== "object") return value;
+  // Past the depth cap the subtree is dropped, never passed through
+  // unstripped (a deeply nested token must not ride along).
+  if (depth > 8) return null;
   if (Array.isArray(value)) return value.map((v) => stripSensitive(v, depth + 1));
   const out = {};
   for (const [k, v] of Object.entries(value)) {
-    if (SENSITIVE_KEYS.has(k)) continue;
+    if (isSensitiveKey(k)) continue;
     out[k] = stripSensitive(v, depth + 1);
   }
   return out;
@@ -713,10 +937,18 @@ module.exports = {
   cookieString,
   setCookie,
   readJsonBody,
+  guardRequestSize,
+  onlyQueryParams,
+  MAX_BODY_BYTES,
   jsonContentTypeOk,
   sendJson,
   sendError,
   errorId,
+  applySecurityHeaders,
+  recordSecurityEvent,
+  securityEventSnapshot,
+  stripSensitive,
+  parseJsonPreservingIds,
   redirect,
   csrfOk,
   rateLimitOk,
