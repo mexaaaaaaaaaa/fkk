@@ -7,7 +7,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test tests/security.test.js tests/post-audit.test.js tests/security-ops.test.js tests/user-names.test.js tests/dom.test.js tests/part3.test.js",
+    "test": "node --test tests/security.test.js tests/post-audit.test.js tests/security-ops.test.js tests/user-names.test.js tests/dom.test.js tests/part3.test.js tests/part2.test.js",
     "load-test": "node scripts/load-test.js"
   }
 }

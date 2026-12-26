@@ -1089,3 +1089,25 @@ button[aria-busy="true"]::after{content:"";display:inline-block;width:.85em;heig
 .pn-table-note{color:var(--muted);font-size:.86rem;margin:.6rem 0 0}
 .pn-error-boundary{border:1px solid var(--line-strong);border-left:4px solid var(--bad);background:var(--surface);color:var(--ink-2);border-radius:12px;padding:1rem 1.1rem;margin:1rem 0}
 @media (prefers-reduced-motion:reduce){button[aria-busy="true"]::after{animation:none}}
+
+/* ==== Part 2: light theme option (dark stays default), form errors, undo ==== */
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#faf7f8; --surface:#ffffff; --surface-2:#f1e9ec; --tint:#f6e8ee;
+  --ink:#241a1e; --ink-2:#4a3a41; --muted:#6f5c64;
+  --line:#e3d5db; --line-strong:#c9b3bc;
+  --accent:#a84e71; --accent-ink:#ffffff; --accent-soft:#f6e3eb;
+  --ok:#2e7d54; --warn:#8a6414; --bad:#b23a2e;
+  --placeholder:#7a6870;
+  --shadow:0 1px 2px rgba(60,30,45,.08),0 10px 28px -18px rgba(60,30,45,.25);
+}
+:root[data-theme="light"] .site-nav{background:rgba(250,247,248,.9)}
+:root[data-theme="light"] .btn-primary{background:var(--ink);color:#faf7f8}
+:root[data-theme="light"] .btn-primary:hover{background:#3a2a31}
+:root[data-theme="light"] .btn-danger{background:#f9e9e7;border-color:#e0b8b2}
+.field-error{color:var(--bad);font-size:.85rem;margin:.35rem 0 0}
+.pn-input-error{border-color:var(--bad)!important;outline:1px solid var(--bad)}
+.pn-toast-undo{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.pn-undo-btn{background:none;border:1px solid var(--line-strong);color:var(--accent);border-radius:8px;padding:.3rem .8rem;font-weight:600;cursor:pointer;min-height:36px}
+.pn-undo-btn:hover{border-color:var(--accent)}
+.pn-undo-btn:disabled{opacity:.6;cursor:wait}

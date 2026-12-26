@@ -1148,6 +1148,16 @@
               if (badgeEl) {
                 badgeEl.outerHTML = badge(enabled ? "On" : "Off", enabled);
               }
+              if (window.PNUndo) window.PNUndo(
+                "Feature " + key + (enabled ? " enabled." : " disabled."),
+                function () {
+                  return apiPost("/api/features",
+                    { key: key, enabled: !enabled }).then(function () {
+                      input.checked = !enabled;
+                      var b = card ? card.querySelector(".badge") : null;
+                      if (b) b.outerHTML = badge(!enabled ? "On" : "Off", !enabled);
+                    });
+                });
             })
             .catch(function () { input.checked = !enabled; })
             .then(function () { input.disabled = false; });

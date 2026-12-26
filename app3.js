@@ -141,7 +141,7 @@
           '<div class="pn-field"><label>Channel ID</label><input class="pn-input" id="tpChannel" inputmode="numeric" placeholder="Channel where the embed posts"></div>',
           [{label:"Cancel"},{label:"Post info embed",primary:true,keepOpen:true,onClick:function(){
             var channelId=$("tpChannel").value.trim();
-            if (!/^\d{5,25}$/.test(channelId)) { toast("Enter a valid channel ID.", true); return; }
+            if (!/^\d{5,25}$/.test(channelId)) { if (window.PNFormError) PNFormError($("tpChannel"), "Enter a valid channel ID."); toast("Enter a valid channel ID.", true); return; }
             if (!$("tpTitle").value.trim() && !$("tpDesc").value.trim()) {
               toast("Add a title or a description first.", true); return;
             }
@@ -313,12 +313,13 @@
       $("modSubmit").addEventListener("click", function () {
         var action = $("modAction").value;
         var userId = $("modUser").value.trim();
-        if (!/^\d{5,25}$/.test(userId)) { toast("Enter a valid Discord user ID.", true); return; }
+        if (!/^\d{5,25}$/.test(userId)) { if (window.PNFormError) PNFormError($("modUser"), "Enter a valid Discord user ID."); toast("Enter a valid Discord user ID.", true); return; }
         var duration = null;
         if (action === "timeout") {
           duration = Number($("modDuration").value);
           if (!$("modDuration").value || !isFinite(duration) ||
               duration < 1 || duration > 40320) {
+            if (window.PNFormError) PNFormError($("modDuration"), "Timeout needs a duration between 1 and 40320 minutes.");
             toast("Timeout needs a duration between 1 and 40320 minutes.", true);
             return;
           }

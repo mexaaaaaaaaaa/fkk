@@ -867,12 +867,14 @@ async function botFetch(path, options) {
   try {
     const headers = { "Content-Type": "application/json" };
     if (process.env.DASHBOARD_TOKEN) headers["X-Dashboard-Token"] = process.env.DASHBOARD_TOKEN;
+    const bodyText = opts.body !== undefined ? JSON.stringify(opts.body) : "";
+    Object.assign(headers, signBotRequest(method, path, bodyText));
     for (let attempt = 0; ; attempt++) {
       try {
         const res = await fetchWithTimeout(botApiUrl() + path, {
           method,
           headers,
-          body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+          body: opts.body !== undefined ? bodyText : undefined
         });
         if (method === "GET" && attempt === 0 &&
             (res.status === 502 || res.status === 503 ||
@@ -892,6 +894,35 @@ async function botFetch(path, options) {
   }
 }
 function botInflightCount() { return botInflight; }
+
+// Feature flags: safe booleans from env (FEATURE_<NAME>=0 kills one).
+function featureFlags() {
+  const on = (name) => !/^(0|false|off|no)$/i.test(
+    String(process.env["FEATURE_" + name] || "").trim());
+  return {
+    undo: on("UNDO"),
+    theme_toggle: on("THEME_TOGGLE"),
+    error_reporting: on("ERROR_REPORTING"),
+    lazy_aesthetic: on("LAZY_AESTHETIC")
+  };
+}
+
+// Webhook-style request signing for dashboard -> bot writes.
+// When DASHBOARD_SIGNING_SECRET is set on BOTH sides, every bot
+// request carries X-Petalnodes-Timestamp + X-Petalnodes-Signature
+// (hex HMAC-SHA256 over "ts.METHOD.path.body"); the bot rejects
+// stale (>5 min) or mismatched signatures. Unset = previous
+// token-only behaviour, so rollout cannot break a live dashboard.
+function signBotRequest(method, path, bodyText) {
+  const secret = process.env.DASHBOARD_SIGNING_SECRET || "";
+  if (!secret) return {};
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = crypto.createHmac("sha256", secret)
+    .update(ts + "." + method + "." + path + "." + (bodyText || ""))
+    .digest("hex");
+  return { "X-Petalnodes-Timestamp": ts,
+           "X-Petalnodes-Signature": sig };
+}
 
 const SENSITIVE_KEYS = new Set([
   "stack", "traceback", "password", "secret", "client_secret",
@@ -1023,6 +1054,8 @@ module.exports = {
   fetchAdminGuilds,
   assertGuildAdmin,
   botFetch,
+  featureFlags,
+  signBotRequest,
   botInflightCount,
   MAX_BOT_INFLIGHT,
   fetchWithTimeout,
