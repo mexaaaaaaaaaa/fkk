@@ -97,38 +97,157 @@
   // count), host/winners enriched. Entrants is null when the bot
   // does not store it and renders as "—".
   function renderGiveaways(content) {
-    return apiGet("/api/giveaways").then(function (d) {
+    return Promise.all([apiGet("/api/giveaways"), getConfig()]).then(function (res) {
       if (!stillOn("giveaways")) return;
-      d = isObj(d) ? d : {};
+      var d = isObj(res[0]) ? res[0] : {};
+      var cfg = isObj(res[1]) ? res[1] : {};
       var list = pickArray(d, ["giveaways"]);
       var active = list.filter(function (g) { return !giveawayEnded(g); });
       var ended = list.filter(giveawayEnded);
-      var stats = "";
-      if (d.active !== undefined) {
-        stats += statCard("Active giveaways", fmtNum(d.active));
+      var channels = (Array.isArray(d.channels) && d.channels.length)
+        ? d.channels : (Array.isArray(cfg.channels) ? cfg.channels : []);
+      var sendable = channels.filter(function (c) { return c.can_send !== false; });
+      var defaultCh = sendable.filter(function (c) {
+        return /giveaway/i.test(c.name || "");
+      })[0] || sendable[0];
+      var opts = channelOptions(channels, defaultCh && defaultCh.id);
+      var stats = statCard("Live giveaways", fmtNum(d.active !== undefined ? d.active : active.length)) +
+        statCard("Shown here", fmtNum(list.length)) +
+        statCard("Channels you can post in", fmtNum(sendable.length));
+      function actionBtns(g) {
+        if (!g.id) return "";
+        return giveawayEnded(g)
+          ? '<p style="margin:8px 0 0"><button type="button" class="btn btn-ghost" data-gw-action="reroll" data-gw-id="' + esc(g.id) + '">Reroll winner</button></p>'
+          : '<p style="margin:8px 0 0"><button type="button" class="btn btn-danger" data-gw-action="end" data-gw-id="' + esc(g.id) + '">End now</button></p>';
       }
-      stats += statCard("Shown here", fmtNum(list.length));
       content.innerHTML = moduleHeadHTML("Giveaways",
-          "Active and recent giveaways, live from the bot. Start one " +
-          "in Discord with !gstart.") +
-        '<div class="stat-grid" style="margin-bottom:14px">' + stats +
-        "</div>" +
-        (list.length
-          ? (active.length
-              ? '<h3 class="pn-section-title">Active</h3>' +
-                '<div class="pn-info-grid">' + active.map(function (g) {
-                  return giveawayCardHTML(g);
-                }).join("") + "</div>"
-              : emptyHTML("No active giveaway right now.")) +
-            (ended.length
-              ? '<h3 class="pn-section-title">Ended</h3>' +
-                '<div class="pn-info-grid">' + ended.map(function (g) {
-                  return giveawayCardHTML(g);
-                }).join("") + "</div>"
-              : "")
-          : emptyHTML("No giveaways found for this server yet.")) +
-        '<p class="pn-info-note">Entrants shows "—" when the bot ' +
-        "has not stored an entrant count for that giveaway.</p>";
+          "Live giveaways from the bot. Create one here — choose any channel, set the prize, winners, time and embed, and it posts straight to Discord.") +
+        '<div class="stat-grid" style="margin-bottom:14px">' + stats + "</div>" +
+        '<div class="pn-grid"><div class="card"><h3>Create giveaway</h3>' +
+        '<div class="pn-field"><label for="gwChannelSearch">Search channels</label>' +
+        '<input class="pn-input" id="gwChannelSearch" placeholder="Type a channel or category name"></div>' +
+        '<div class="pn-field"><label for="gwChannel">Channel</label>' +
+        '<select class="pn-input" id="gwChannel">' + (opts || '<option value="">No channel the bot can post in</option>') + "</select></div>" +
+        '<div class="pn-field"><label for="gwPrize">Prize</label>' +
+        '<input class="pn-input" id="gwPrize" placeholder="e.g. Free 5GB Minecraft server"></div>' +
+        '<div class="pn-grid">' +
+        '<div class="pn-field"><label for="gwWinners">Winners</label>' +
+        '<input class="pn-input" id="gwWinners" type="number" min="1" max="20" value="1"></div>' +
+        '<div class="pn-field"><label for="gwDuration">Duration</label>' +
+        '<input class="pn-input" id="gwDuration" type="number" min="1" value="1"></div>' +
+        '<div class="pn-field"><label for="gwUnit">Unit</label>' +
+        '<select class="pn-input" id="gwUnit"><option value="60">Minutes</option>' +
+        '<option value="3600" selected>Hours</option><option value="86400">Days</option></select></div></div>' +
+        '<div class="pn-field"><label for="gwTitle">Embed title (optional)</label>' +
+        '<input class="pn-input" id="gwTitle" placeholder="Giveaway!"></div>' +
+        '<div class="pn-field"><label for="gwDesc">Extra description (optional)</label>' +
+        '<textarea class="pn-input" id="gwDesc" rows="3" placeholder="Rules, how to claim, anything else"></textarea></div>' +
+        '<div class="pn-grid">' +
+        '<div class="pn-field"><label for="gwColor">Embed color</label>' +
+        '<input class="pn-input" id="gwColor" type="color" value="#E85D8A"></div>' +
+        '<div class="pn-field"><label for="gwFooter">Footer (optional)</label>' +
+        '<input class="pn-input" id="gwFooter" placeholder="Footer text"></div></div>' +
+        '<div class="pn-field"><label for="gwImage">Image URL (optional)</label>' +
+        '<input class="pn-input" id="gwImage" type="url" placeholder="https://..."></div>' +
+        '<label style="display:flex;align-items:center;gap:.5rem;margin:.6rem 0;cursor:pointer"><input type="checkbox" id="gwPing"> Ping @everyone</label>' +
+        '<div class="pn-row" style="margin-top:12px">' +
+        '<button type="button" class="btn btn-primary" id="gwCreate">Post giveaway</button>' +
+        '<button type="button" class="btn btn-ghost" id="gwRefresh">Refresh live list</button></div>' +
+        '<p class="pn-muted">Members enter by reacting with the pink gift emoji. Winners are picked automatically when the time ends.</p>' +
+        '<p class="pn-muted" id="gwResult" role="status">' +
+        (window.__pnGwLastUrl ? 'Giveaway live. <a href="' + esc(window.__pnGwLastUrl) +
+          '" target="_blank" rel="noopener">Open it in Discord</a>' : "") + "</p></div>" +
+        '<div class="card"><h3>Live preview</h3><div class="pn-embed-preview" id="gwPreview"></div></div></div>' +
+        '<h3 class="pn-section-title">Live now</h3>' +
+        (active.length
+          ? '<div class="pn-info-grid">' + active.map(function (g) {
+              return "<div>" + giveawayCardHTML(g) + actionBtns(g) + "</div>";
+            }).join("") + "</div>"
+          : emptyHTML("No live giveaway right now — create one above.")) +
+        (ended.length
+          ? '<h3 class="pn-section-title">Ended</h3><div class="pn-info-grid">' +
+            ended.map(function (g) {
+              return "<div>" + giveawayCardHTML(g) + actionBtns(g) + "</div>";
+            }).join("") + "</div>"
+          : "");
+      function draw() {
+        var p = $("gwPreview");
+        p.style.borderLeftColor = $("gwColor").value;
+        var html = "<strong>" + esc($("gwTitle").value.trim() || "Giveaway!") + "</strong>\n" +
+          "<strong>Prize:</strong> " + esc($("gwPrize").value.trim() || "Your prize") + "\n" +
+          "<strong>Winners:</strong> " + esc($("gwWinners").value || "1") + "\n" +
+          "<strong>Ends:</strong> in " + esc($("gwDuration").value || "1") + " " +
+          esc($("gwUnit").selectedOptions[0].textContent.toLowerCase());
+        if ($("gwDesc").value.trim()) html += "\n\n" + esc($("gwDesc").value.trim());
+        html += "\n\nReact with the gift below to enter!";
+        if (/^https:\/\//.test($("gwImage").value.trim()))
+          html += '<img src="' + esc($("gwImage").value.trim()) + '" alt="">';
+        if ($("gwFooter").value.trim())
+          html += '\n<span class="pn-muted">' + esc($("gwFooter").value.trim()) + "</span>";
+        p.innerHTML = html;
+      }
+      ["gwPrize", "gwWinners", "gwDuration", "gwUnit", "gwTitle", "gwDesc",
+       "gwColor", "gwFooter", "gwImage"].forEach(function (id) {
+        $(id).addEventListener("input", draw);
+        $(id).addEventListener("change", draw);
+      });
+      draw();
+      wireChannelSearch("gwChannelSearch", "gwChannel");
+      $("gwRefresh").addEventListener("click", function () {
+        Object.keys(apiCache).forEach(function (k) {
+          if (k.indexOf("giveaways") !== -1) delete apiCache[k];
+        });
+        renderGiveaways(content);
+      });
+      $("gwCreate").addEventListener("click", function () {
+        var channelId = $("gwChannel").value;
+        var prize = $("gwPrize").value.trim();
+        var winners = Math.round(Number($("gwWinners").value));
+        var seconds = Math.round(Number($("gwDuration").value) * Number($("gwUnit").value));
+        if (!channelId) { toast("Select a channel first.", true); return; }
+        if (!prize) { toast("Add a prize first.", true); return; }
+        if (!(winners >= 1 && winners <= 20)) { toast("Winners must be 1–20.", true); return; }
+        if (!(seconds >= 10 && seconds <= 2592000)) { toast("Duration must be 10 seconds to 30 days.", true); return; }
+        var body = { action: "create", channel_id: channelId, prize: prize,
+          winners: winners, duration_seconds: seconds,
+          title: $("gwTitle").value.trim(), description: $("gwDesc").value.trim(),
+          color: $("gwColor").value, footer: $("gwFooter").value.trim(),
+          image: $("gwImage").value.trim(), ping_everyone: $("gwPing").checked };
+        if (!body.image) delete body.image;
+        $("gwCreate").disabled = true;
+        postToast("/api/giveaways/action", body, "Giveaway posted.")
+          .then(function (data) {
+            if (data && data.message_url) window.__pnGwLastUrl = data.message_url;
+            if (data && data.message_url && $("gwResult")) {
+              $("gwResult").innerHTML = 'Giveaway live. <a href="' + esc(data.message_url) +
+                '" target="_blank" rel="noopener">Open it in Discord</a>';
+            }
+            Object.keys(apiCache).forEach(function (k) {
+              if (k.indexOf("giveaways") !== -1) delete apiCache[k];
+            });
+            renderGiveaways(content);
+          })
+          .catch(function () { $("gwCreate").disabled = false; });
+      });
+      content.querySelectorAll("[data-gw-action]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var action = btn.getAttribute("data-gw-action");
+          if (!window.confirm(action === "end"
+              ? "End this giveaway now and pick winners?"
+              : "Reroll a new winner for this giveaway?")) return;
+          btn.disabled = true;
+          postToast("/api/giveaways/action",
+            { action: action, giveaway_id: Number(btn.getAttribute("data-gw-id")) },
+            action === "end" ? "Giveaway ended." : "Winner rerolled.")
+            .then(function () {
+              Object.keys(apiCache).forEach(function (k) {
+                if (k.indexOf("giveaways") !== -1) delete apiCache[k];
+              });
+              renderGiveaways(content);
+            })
+            .catch(function () { btn.disabled = false; });
+        });
+      });
     });
   }
 

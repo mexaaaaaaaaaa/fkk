@@ -212,9 +212,25 @@
     return getConfig().then(function (cfg) {
       if (!stillOn("embeds")) return;
       content.innerHTML =
-        '<div class="pn-grid"><div class="card">' +
+        '<div class="pn-grid"><div class="card"><h3>Post to any channel</h3>' +
+        '<p class="pn-muted">Choose any channel in this server and post a message, embed, announcement or poll straight from the dashboard.</p>' +
+        '<div class="pn-field"><label for="embedChannelSearch">Search channels</label>' +
+        '<input class="pn-input" id="embedChannelSearch" placeholder="Type a channel or category name"></div>' +
         '<div class="pn-field"><label for="embedChannel">Channel</label>' +
         '<select class="pn-input" id="embedChannel">' + channelOptions(cfg) + "</select></div>" +
+        '<div class="pn-field"><label for="postType">Post type</label>' +
+        '<select class="pn-input" id="postType">' +
+        '<option value="embed" selected>Embed</option>' +
+        '<option value="message">Plain message</option>' +
+        '<option value="announcement">Announcement</option>' +
+        '<option value="poll">Poll</option></select></div>' +
+        '<div class="pn-field"><label for="postContent">Message above the embed (optional)</label>' +
+        '<input class="pn-input" id="postContent" placeholder="Optional text sent with the post"></div>' +
+        '<div class="pn-field"><label for="pollOptions">Poll options — one per line (poll only, blank = Yes/No)</label>' +
+        '<textarea class="pn-input" id="pollOptions" rows="3" placeholder="Option 1&#10;Option 2"></textarea></div>' +
+        '<div class="pn-field"><label for="postPing">Ping</label>' +
+        '<select class="pn-input" id="postPing"><option value="none" selected>No ping</option>' +
+        '<option value="everyone">Ping @everyone</option><option value="here">Ping @here</option></select></div>' +
         '<div class="pn-field"><label for="embedTitle">Title</label>' +
         '<input class="pn-input" id="embedTitle" placeholder="Embed title"></div>' +
         '<div class="pn-field"><label for="embedDesc">Description</label>' +
@@ -228,8 +244,12 @@
         '<div class="pn-field"><label for="embedThumb">Thumbnail URL</label>' +
         '<input class="pn-input" id="embedThumb" type="url" placeholder="https://... (optional)"></div>' +
         '<div id="embedFields"></div>' +
+        '<div id="embedButtons"></div>' +
         '<div class="pn-row"><button type="button" class="btn btn-ghost" id="embedAddField">Add field</button>' +
-        '<button type="button" class="btn btn-primary" id="embedSend">Send embed</button></div></div>' +
+        '<button type="button" class="btn btn-ghost" id="embedAddButton">Add link button</button>' +
+        '<button type="button" class="btn btn-ghost" id="postGiveawayShortcut">Create giveaway instead</button>' +
+        '<button type="button" class="btn btn-primary" id="embedSend">Post to channel</button></div>' +
+        '<p class="pn-muted" id="postResult" role="status"></p></div>' +
         '<div class="card"><h3>Live preview</h3><div class="pn-embed-preview" id="embedPreview"></div></div></div>';
 
       var ids = ["embedTitle", "embedDesc", "embedColor", "embedFooter", "embedImage", "embedThumb"];
@@ -241,10 +261,33 @@
           };
         }).filter(function (f) { return f.name || f.value; });
       }
+      function buttonRows() {
+        return Array.prototype.map.call(content.querySelectorAll(".pn-embed-button"), function (row) {
+          return { label: row.querySelector(".pn-button-label").value.trim(),
+                   url: row.querySelector(".pn-button-url").value.trim() };
+        }).filter(function (b) { return b.label || b.url; });
+      }
       function draw() {
         var p = $("embedPreview");
         p.style.borderLeftColor = $("embedColor").value;
         var html = "";
+        var type = $("postType").value;
+        if ($("postPing").value !== "none")
+          html += "<strong>@" + esc($("postPing").value) + "</strong>\n";
+        if ($("postContent").value.trim())
+          html += esc($("postContent").value.trim()) + "\n\n";
+        if (type === "message") {
+          p.innerHTML = html + esc($("embedDesc").value.trim() || $("embedTitle").value.trim()) ||
+            '<span class="pn-muted">Your message preview will appear here.</span>';
+          return;
+        }
+        if (type === "poll") {
+          var opts = $("pollOptions").value.split("\n").map(function (o) { return o.trim(); }).filter(Boolean);
+          html += "<strong>Poll — " + esc($("embedTitle").value.trim() || $("embedDesc").value.trim() || "Your question") + "</strong>\n" +
+            (opts.length ? opts.map(function (o, i) { return (i + 1) + ". " + esc(o); }).join("\n")
+                         : "Yes · No (pink approve / reject reactions)");
+          p.innerHTML = html; return;
+        }
         if ($("embedTitle").value) html += "<strong>" + esc($("embedTitle").value) + "</strong>\n";
         if ($("embedDesc").value) html += esc($("embedDesc").value) + "\n";
         fieldRows().forEach(function (f) {
@@ -253,9 +296,31 @@
         if (/^https?:\/\//.test($("embedThumb").value)) html += '<img src="' + esc($("embedThumb").value) + '" alt="" style="width:80px">';
         if (/^https?:\/\//.test($("embedImage").value)) html += '<img src="' + esc($("embedImage").value) + '" alt="">';
         if ($("embedFooter").value) html += '\n<span class="pn-muted">' + esc($("embedFooter").value) + "</span>";
+        buttonRows().forEach(function (b) {
+          html += '\n<span class="btn btn-ghost" style="display:inline-block;margin-top:6px">' + esc(b.label || "Button") + "</span>";
+        });
         p.innerHTML = html || '<span class="pn-muted">Your embed preview will appear here.</span>';
       }
       ids.forEach(function (id) { $(id).addEventListener("input", draw); });
+      ["postType", "postContent", "pollOptions", "postPing"].forEach(function (id) {
+        $(id).addEventListener("input", draw); $(id).addEventListener("change", draw);
+      });
+      wireChannelSearch("embedChannelSearch", "embedChannel");
+      $("postGiveawayShortcut").addEventListener("click", function () { navigate("giveaways"); });
+      $("embedAddButton").addEventListener("click", function () {
+        if (content.querySelectorAll(".pn-embed-button").length >= 5) {
+          toast("Maximum 5 link buttons.", true); return;
+        }
+        var row = document.createElement("div");
+        row.className = "pn-embed-button";
+        row.innerHTML =
+          '<div class="pn-field"><label>Button label</label><input class="pn-input pn-button-label" maxlength="80"></div>' +
+          '<div class="pn-field"><label>Button URL (https)</label><input class="pn-input pn-button-url" type="url" placeholder="https://..."></div>' +
+          '<p style="margin-bottom:12px"><button type="button" class="btn btn-ghost pn-button-remove">Remove button</button></p>';
+        row.querySelectorAll("input").forEach(function (i) { i.addEventListener("input", draw); });
+        row.querySelector(".pn-button-remove").addEventListener("click", function () { row.remove(); draw(); });
+        $("embedButtons").appendChild(row);
+      });
       $("embedAddField").addEventListener("click", function () {
         var row = document.createElement("div");
         row.className = "pn-embed-field";
@@ -270,20 +335,46 @@
       draw();
       $("embedSend").addEventListener("click", function () {
         var channelId = $("embedChannel").value;
+        var type = $("postType").value;
         if (!channelId) { toast("Select a channel first.", true); return; }
-        if (!$("embedTitle").value.trim() && !$("embedDesc").value.trim()) {
-          toast("Add a title or a description before sending.", true); return;
+        if (!$("embedTitle").value.trim() && !$("embedDesc").value.trim() &&
+            !$("postContent").value.trim()) {
+          toast("Add a title, description or message before posting.", true); return;
         }
-        postToast("/api/embed/send", {
-          channel_id: channelId,
+        var body = {
+          channel_id: channelId, type: type,
+          content: $("postContent").value.trim(),
           title: $("embedTitle").value.trim(),
           description: $("embedDesc").value.trim(),
           color: $("embedColor").value,
           footer: $("embedFooter").value.trim(),
           image: $("embedImage").value.trim(),
           thumbnail: $("embedThumb").value.trim(),
-          fields: fieldRows()
-        }, "Embed sent.").catch(function () {});
+          fields: fieldRows(),
+          options: $("pollOptions").value.split("\n").map(function (o) {
+            return o.trim();
+          }).filter(Boolean).slice(0, 9),
+          ping: $("postPing").value,
+          ping_everyone: $("postPing").value === "everyone",
+          buttons: buttonRows()
+        };
+        for (var bi = 0; bi < body.buttons.length; bi++) {
+          if (!body.buttons[bi].label || !/^https:\/\//.test(body.buttons[bi].url)) {
+            toast("Each button needs a label and an https URL.", true); return;
+          }
+        }
+        if (!body.image) delete body.image;
+        if (!body.thumbnail) delete body.thumbnail;
+        $("embedSend").disabled = true;
+        postToast("/api/channel/post", body, "Posted to channel.")
+          .then(function (data) {
+            $("embedSend").disabled = false;
+            if (data && data.message_url) {
+              $("postResult").innerHTML = 'Posted. <a href="' + esc(data.message_url) +
+                '" target="_blank" rel="noopener">Open the message in Discord</a>';
+            }
+          })
+          .catch(function () { $("embedSend").disabled = false; });
       });
     });
   }

@@ -571,12 +571,40 @@
     return promise;
   }
   function channelOptions(cfg, selected) {
-    var channels = (cfg && cfg.channels) || [];
+    var channels = Array.isArray(cfg) ? cfg : ((cfg && cfg.channels) || []);
     if (!channels.length) return '<option value="">No channels available</option>';
-    return channels.map(function (c) {
-      return '<option value="' + esc(c.id) + '"' + (String(c.id) === String(selected) ? " selected" : "") +
-        ">#" + esc(c.name) + "</option>";
+    var groups = {}, order = [];
+    channels.forEach(function (c) {
+      var cat = c.category || "Channels";
+      if (!groups[cat]) { groups[cat] = []; order.push(cat); }
+      groups[cat].push(c);
+    });
+    return order.map(function (cat) {
+      return '<optgroup label="' + esc(cat) + '">' + groups[cat].map(function (c) {
+        var blocked = c.can_send === false;
+        return '<option value="' + esc(c.id) + '"' +
+          (String(c.id) === String(selected) ? " selected" : "") +
+          (blocked ? " disabled" : "") + ">#" + esc(c.name) +
+          (blocked ? " (bot cannot post here)" : "") + "</option>";
+      }).join("") + "</optgroup>";
     }).join("");
+  }
+  // Search box filters a channel <select> by channel/category name.
+  function wireChannelSearch(inputId, selectId) {
+    var input = $(inputId), select = $(selectId);
+    if (!input || !select) return;
+    input.addEventListener("input", function () {
+      var q = input.value.trim().toLowerCase();
+      Array.prototype.forEach.call(select.querySelectorAll("optgroup"), function (g) {
+        var any = false;
+        Array.prototype.forEach.call(g.querySelectorAll("option"), function (o) {
+          var show = !q || o.textContent.toLowerCase().indexOf(q) !== -1 ||
+            g.label.toLowerCase().indexOf(q) !== -1;
+          o.hidden = !show; if (show) any = true;
+        });
+        g.hidden = !any;
+      });
+    });
   }
 
   // ------------------------------------------------------------- public page
