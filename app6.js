@@ -269,7 +269,7 @@
     }).join("");
     var actions = ACTIONS.map(function (a, i) {
       return '<a class="dcf-btn dcf-pop ' + (a.variant === "outline" ? "is-outline" : "is-solid") +
-        '" style="--d:' + tl.action(i) + 'ms" href="' + a.href + '"' +
+        '" style="--d:' + tl.action(i) + 'ms" href="' + esc(a.href) + '"' +
         (a.external ? ' target="_blank" rel="noopener"' : "") + ">" +
         '<svg class="dcf-icon" viewBox="-16 -16 32 32" width="18" height="18" aria-hidden="true">' +
         DOODLE_ART[a.icon] + "</svg><span>" + esc(a.label) + "</span></a>";

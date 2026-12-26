@@ -228,8 +228,16 @@ const SCHEMAS = {
       key: (v) => (typeof v === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(v) ? v : INVALID),
       title: vStr(256), description: vStr(4000),
       price: (v) => {
-        if (typeof v === "string" && v.length <= 64) return v;
-        if (typeof v === "number" && isFinite(v) && Math.abs(v) <= 1e9) return v;
+        // Price tampering / negative price: numbers must be >= 0 and
+        // strings must be a plain non-negative amount ("Free" ok).
+        if (typeof v === "number") {
+          return isFinite(v) && v >= 0 && v <= 1e9 ? v : INVALID;
+        }
+        if (typeof v === "string" && v.length <= 64) {
+          const t = v.trim();
+          if (/^free$/i.test(t)) return t;
+          if (/^[\u20B9$\u20AC\u00A3]?\s?\d[\d,]*(\.\d{1,2})?(\s*\/\s*(month|mo|year|yr))?$/i.test(t)) return t;
+        }
         return INVALID;
       }
     }
