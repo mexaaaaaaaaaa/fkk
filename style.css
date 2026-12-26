@@ -1079,3 +1079,13 @@ label.switch input:checked + .slider{background:var(--accent);border-color:var(-
 @media (max-width:560px){.dcf-bubble{max-width:190px;font-size:12px}}
 
 @media (max-width:900px){.hero{padding:3rem 18px 3rem}.hero h1{font-size:clamp(2.2rem,10.5vw,3rem)}}
+
+/* Part 3 resilience/accessibility pass (human theme unchanged) */
+:root{--placeholder:#b3a7ae;--focus:var(--accent)}
+.input::placeholder,.pn-input::placeholder{color:var(--placeholder);opacity:1}
+button[aria-busy="true"]{cursor:progress;opacity:.72}
+button[aria-busy="true"]::after{content:"";display:inline-block;width:.85em;height:.85em;margin-left:.45em;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;vertical-align:-.12em;animation:pn-spin .8s linear infinite}
+@keyframes pn-spin{to{transform:rotate(360deg)}}
+.pn-table-note{color:var(--muted);font-size:.86rem;margin:.6rem 0 0}
+.pn-error-boundary{border:1px solid var(--line-strong);border-left:4px solid var(--bad);background:var(--surface);color:var(--ink-2);border-radius:12px;padding:1rem 1.1rem;margin:1rem 0}
+@media (prefers-reduced-motion:reduce){button[aria-busy="true"]::after{animation:none}}

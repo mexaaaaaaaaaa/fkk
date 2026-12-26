@@ -455,6 +455,14 @@
           e.preventDefault();
           state.paletteIndex = Math.max(state.paletteIndex - 1, 0);
           drawPalette();
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          state.paletteIndex = 0;
+          drawPalette();
+        } else if (e.key === "End") {
+          e.preventDefault();
+          state.paletteIndex = Math.max(0, matches.length - 1);
+          drawPalette();
         } else if (e.key === "Enter") {
           e.preventDefault();
           var target = matches[state.paletteIndex] || matches[0];
@@ -472,6 +480,97 @@
         }
       });
     }
+
+    // Keyboard: keep Tab inside an open dialog / palette / sheet so
+    // focus never falls behind the overlay (aria-modal contract).
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") return;
+      var open = null;
+      ["pnDialog", "palette", "menuSheet", "modulesSheet"].forEach(function (id) {
+        var el = $(id);
+        if (!open && el && !el.hidden && el.style.display !== "none") open = el;
+      });
+      if (!open) return;
+      var focusable = Array.prototype.filter.call(
+        open.querySelectorAll("a[href],button:not([disabled]),input,select,textarea,[tabindex]"),
+        function (el) { return el.offsetParent !== null || el === document.activeElement; });
+      if (!focusable.length) return;
+      var first = focusable[0], last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus();
+      } else if (focusable.indexOf(document.activeElement) === -1) {
+        e.preventDefault(); first.focus();
+      }
+    });
+
+    // Error boundary: an unexpected script error or unhandled promise
+    // rejection must surface as a calm, honest message with a way back,
+    // never a silently dead page. Deduped so one failure toasts once.
+    var lastBoundaryAt = 0;
+    function errorBoundary() {
+      var now = Date.now();
+      if (now - lastBoundaryAt < 10000) return;
+      lastBoundaryAt = now;
+      toast("Something went wrong on this page. " +
+        "Your saved settings are safe — reload if it keeps happening.", true);
+      var content = $("pageContent");
+      var app = $("appView");
+      if (content && app && !app.hidden &&
+          !content.querySelector(".pn-error-boundary") &&
+          content.querySelector(".skeleton")) {
+        content.innerHTML = '<div class="pn-error-boundary" role="alert">' +
+          "<p>This module could not finish loading.</p>" +
+          '<p style="margin-top:10px"><button type="button" ' +
+          'class="btn btn-ghost" data-retry="' + esc(state.currentModule) +
+          '">Retry</button></p></div>';
+        bindRetry(content);
+      }
+    }
+    window.addEventListener("error", function (e) {
+      // Resource load errors (an avatar image) are not page failures.
+      if (e && e.target && e.target !== window) return;
+      errorBoundary();
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      if (e && e.reason && e.reason.stale) return;
+      errorBoundary();
+    });
+
+    // Scroll position restore for public pages: remember where the
+    // reader was per route (session only, no personal data) and put
+    // them back there on return/reload instead of always snapping top.
+    // In-page anchors and console/verify routes keep their own rules.
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    var scrollSaveTick = false;
+    window.addEventListener("scroll", function () {
+      if (scrollSaveTick) return;
+      scrollSaveTick = true;
+      requestAnimationFrame(function () {
+        scrollSaveTick = false;
+        try {
+          sessionStorage.setItem("pn_scroll:" + window.location.hash,
+            String(Math.round(window.scrollY)));
+        } catch (e) {}
+      });
+    }, { passive: true });
+    function restoreScroll() {
+      var hash = window.location.hash;
+      if (/^#(control|verify|servers)/.test(hash)) return;
+      if (["#features", "#commands", "#systems", "#access"]
+          .indexOf(hash) !== -1) return;
+      var saved = null;
+      try { saved = sessionStorage.getItem("pn_scroll:" + hash); } catch (e) {}
+      var y = Number(saved);
+      if (saved !== null && isFinite(y) && y > 0) {
+        try { window.scrollTo(0, y); } catch (e) {}
+      }
+    }
+    window.addEventListener("hashchange", function () {
+      setTimeout(restoreScroll, 60);
+    });
+    setTimeout(restoreScroll, 60);
 
     document.addEventListener("keydown", function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {

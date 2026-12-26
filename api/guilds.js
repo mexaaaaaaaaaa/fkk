@@ -24,34 +24,36 @@ module.exports = async (req, res) => {
     return lib.tooMany(res, req);
   }
 
-  let adminGuilds;
-  try {
-    adminGuilds = await lib.fetchAdminGuilds(session.at);
-  } catch (err) {
+  // Discord admin guilds and bot guilds are independent reads, so run
+  // them in parallel instead of paying both latencies back to back.
+  // Bot guilds give the bot_present flag and real member counts; if
+  // the bot API is unreachable the list still loads, but
+  // bot_available=false tells the UI not to present bot_present=false
+  // as fact ("bot not added" would be a guess).
+  const [adminResult, botResult] = await Promise.allSettled([
+    lib.fetchAdminGuilds(session.at),
+    lib.botFetch("/api/guilds?_actor_id=" +
+      encodeURIComponent(String(session.uid)))
+  ]);
+  if (adminResult.status === "rejected") {
+    const err = adminResult.reason;
     return lib.sendError(res, err.status || 502, err.message,
       "admin guilds load failed: " + err.message);
   }
-
-  // Bot guilds, for the bot_present flag and real member counts.
-  // If the bot API is unreachable the list still loads, but
-  // bot_available=false tells the UI not to present bot_present=false
-  // as fact ("bot not added" would be a guess).
+  const adminGuilds = adminResult.value;
   const botGuilds = new Map();
   let botAvailable = false;
-  try {
-    const botRes = await lib.botFetch("/api/guilds?_actor_id=" +
-      encodeURIComponent(String(session.uid)));
-    if (botRes.ok) {
-      botAvailable = true;
-      const rows = Array.isArray(botRes.data)
-        ? botRes.data
-        : (botRes.data && Array.isArray(botRes.data.guilds) ? botRes.data.guilds : []);
-      rows.forEach((g) => { if (g && g.id) botGuilds.set(String(g.id), g); });
-    } else {
-      console.error("bot /api/guilds status", botRes.status);
-    }
-  } catch (err) {
-    console.error("bot /api/guilds failed", err.message);
+  if (botResult.status === "fulfilled" && botResult.value.ok) {
+    botAvailable = true;
+    const botRes = botResult.value;
+    const rows = Array.isArray(botRes.data)
+      ? botRes.data
+      : (botRes.data && Array.isArray(botRes.data.guilds) ? botRes.data.guilds : []);
+    rows.forEach((g) => { if (g && g.id) botGuilds.set(String(g.id), g); });
+  } else if (botResult.status === "fulfilled") {
+    console.error("bot /api/guilds status", botResult.value.status);
+  } else {
+    console.error("bot /api/guilds failed", botResult.reason.message);
   }
 
   const out = adminGuilds.map((g) => {

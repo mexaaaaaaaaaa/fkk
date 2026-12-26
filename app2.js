@@ -504,7 +504,10 @@
     if (title) title.textContent = found[1];
     var nav = $("sideNav");
     if (nav) nav.querySelectorAll("[data-module]").forEach(function (btn) {
-      btn.classList.toggle("active", btn.getAttribute("data-module") === moduleId);
+      var on = btn.getAttribute("data-module") === moduleId;
+      btn.classList.toggle("active", on);
+      if (on) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
     });
     var sidebar = $("sidebar");
     if (sidebar) sidebar.classList.remove("open");
@@ -528,7 +531,13 @@
   }
   function bindRetry(root) {
     root.querySelectorAll("[data-retry]").forEach(function (btn) {
-      btn.addEventListener("click", function () { navigate(btn.getAttribute("data-retry")); });
+      btn.addEventListener("click", function () {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        btn.setAttribute("aria-busy", "true");
+        btn.textContent = "Retrying...";
+        navigate(btn.getAttribute("data-retry"));
+      });
     });
   }
   function stillOn(moduleId) {

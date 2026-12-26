@@ -775,12 +775,33 @@ async function readJsonResponse(res) {
   }
 }
 
+// Retry with backoff for idempotent GETs only: a network drop or a
+// transient 502/503/504 retries once after a short jittered wait.
+// Writes are never retried here (not idempotent; a silent replay could
+// double-apply). 429 is surfaced, not retried, so we never add load
+// to an upstream that just asked us to slow down.
+function backoffWait(attempt) {
+  return new Promise((resolve) =>
+    setTimeout(resolve, 250 * Math.pow(2, attempt) + Math.random() * 150));
+}
 async function discordFetch(path, accessToken) {
-  const res = await fetchWithTimeout(DISCORD_API + path, {
-    headers: { Authorization: "Bearer " + accessToken }
-  });
-  const data = await readJsonResponse(res);
-  return { ok: res.ok, status: res.status, data };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetchWithTimeout(DISCORD_API + path, {
+        headers: { Authorization: "Bearer " + accessToken }
+      });
+      if ((res.status === 502 || res.status === 503 ||
+           res.status === 504) && attempt === 0) {
+        await backoffWait(attempt);
+        continue;
+      }
+      const data = await readJsonResponse(res);
+      return { ok: res.ok, status: res.status, data };
+    } catch (err) {
+      if (attempt > 0) throw err;
+      await backoffWait(attempt);
+    }
+  }
 }
 
 // Guilds where the user has ADMINISTRATOR (0x8) or MANAGE_GUILD (0x20).
@@ -828,18 +849,49 @@ async function assertGuildAdmin(session, guildId) {
 }
 
 // ------------------------------------------------------------------ bot API
+// Backpressure: cap concurrent calls into the single bot process.
+// Past the cap we fail fast with 503 (callers already turn that into
+// "try again shortly" / stale-cache) instead of queueing unbounded
+// work behind a struggling bot and timing out in a pile.
+const MAX_BOT_INFLIGHT = 24;
+let botInflight = 0;
 async function botFetch(path, options) {
   const opts = options || {};
-  const headers = { "Content-Type": "application/json" };
-  if (process.env.DASHBOARD_TOKEN) headers["X-Dashboard-Token"] = process.env.DASHBOARD_TOKEN;
-  const res = await fetchWithTimeout(botApiUrl() + path, {
-    method: opts.method || "GET",
-    headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
-  });
-  const data = await readJsonResponse(res);
-  return { ok: res.ok, status: res.status, data };
+  const method = opts.method || "GET";
+  if (botInflight >= MAX_BOT_INFLIGHT) {
+    const err = new Error("Bot API is busy. Please try again shortly.");
+    err.status = 503;
+    throw err;
+  }
+  botInflight += 1;
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (process.env.DASHBOARD_TOKEN) headers["X-Dashboard-Token"] = process.env.DASHBOARD_TOKEN;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await fetchWithTimeout(botApiUrl() + path, {
+          method,
+          headers,
+          body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+        });
+        if (method === "GET" && attempt === 0 &&
+            (res.status === 502 || res.status === 503 ||
+             res.status === 504)) {
+          await backoffWait(attempt);
+          continue;
+        }
+        const data = await readJsonResponse(res);
+        return { ok: res.ok, status: res.status, data };
+      } catch (err) {
+        if (method !== "GET" || attempt > 0) throw err;
+        await backoffWait(attempt);
+      }
+    }
+  } finally {
+    botInflight -= 1;
+  }
 }
+function botInflightCount() { return botInflight; }
 
 const SENSITIVE_KEYS = new Set([
   "stack", "traceback", "password", "secret", "client_secret",
@@ -971,6 +1023,8 @@ module.exports = {
   fetchAdminGuilds,
   assertGuildAdmin,
   botFetch,
+  botInflightCount,
+  MAX_BOT_INFLIGHT,
   fetchWithTimeout,
   proxyBotResponse,
   isSnowflake,

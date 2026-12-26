@@ -516,9 +516,9 @@ test("frontend: SOC honest states, cache, no identity assertion, cache bump", ()
   assert.ok(!/body\.actor_id/.test(app),
     "browser never asserts actor identity");
   assert.match(app, /API_CACHE_TTL_MS/);
-  assert.match(index, /app\.js\?v=20261225human5/);
-  assert.match(index, /style\.css\?v=20261225human5/);
-  assert.match(index, /app6\.js\?v=20261225human5/);
+  assert.match(index, /app\.js\?v=20261226part3/);
+  assert.match(index, /style\.css\?v=20261226part3/);
+  assert.match(index, /app6\.js\?v=20261226part3/);
   assert.match(index, /doodleCrewFooter/);
   const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
   assert.ok(!/#00ff|#0ff\b|#39ff14|#ff00ff/i.test(css), "no neon");

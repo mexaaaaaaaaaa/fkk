@@ -271,8 +271,14 @@
     return false;
   }
   // Generic table from row objects. cols: [{key,label,format?}] or inferred.
+  // Long lists are render-capped: building thousands of rows at once
+  // freezes low-end phones, so only the first MAX_TABLE_ROWS render and
+  // the note says exactly how many exist (search/filter narrows first).
+  var MAX_TABLE_ROWS = 200;
   function tableHTML(rows, cols) {
     if (!rows.length) return "";
+    var totalRows = rows.length;
+    if (totalRows > MAX_TABLE_ROWS) rows = rows.slice(0, MAX_TABLE_ROWS);
     if (!cols) {
       var seen = {};
       cols = [];
@@ -307,7 +313,12 @@
       }).join("") + "</tr>";
     }).join("");
     return '<div class="pn-table-wrap"><table><thead><tr>' + head +
-      "</tr></thead><tbody>" + body + "</tbody></table></div>";
+      "</tr></thead><tbody>" + body + "</tbody></table></div>" +
+      (totalRows > MAX_TABLE_ROWS
+        ? '<p class="pn-table-note">Showing first ' + MAX_TABLE_ROWS +
+          " of " + fmtNum(totalRows) +
+          " rows. Use search or filters to narrow the list.</p>"
+        : "");
   }
   function numericCards(data, skip) {
     if (!isObj(data)) return "";
@@ -406,28 +417,95 @@
     }
     var key = guildId + "|" + seq + "|" + cacheKey;
     if (apiInflight[key]) return apiInflight[key];
-    var promise = fetch(consoleProxyUrl(path, params)).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
+    // Retry with exponential backoff + jitter, GET only (idempotent):
+    // network drops and transient 502/503/504 retry up to twice; a 429
+    // retries once after the server's Retry-After (capped). A response
+    // for a module/server the user already left is never retried.
+    function attempt(n) {
+      var controller = typeof AbortController !== "undefined"
+        ? new AbortController() : null;
+      var timer = controller
+        ? setTimeout(function () { controller.abort(); }, 20000) : null;
+      return fetch(consoleProxyUrl(path, params),
+        controller ? { signal: controller.signal } : undefined)
+      .then(function (res) {
+        if (timer) clearTimeout(timer);
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (selectedGuildId() !== guildId || state.navSeq !== seq) throw staleError();
+          if (!res.ok) {
+            var err = new Error(apiError(res.status, data));
+            err.status = res.status;
+            err.retryAfter = Number(res.headers &&
+              res.headers.get && res.headers.get("Retry-After")) || 0;
+            throw err;
+          }
+          if (!API_NO_CACHE[path]) {
+            apiCache[cacheKey] = { exp: Date.now() + API_CACHE_TTL_MS, data: data };
+          }
+          return data;
+        });
+      }, function () {
+        if (timer) clearTimeout(timer);
+        throw new Error("Could not reach the dashboard server. Please try again.");
+      }).catch(function (err) {
+        if (err && err.stale) throw err;
         if (selectedGuildId() !== guildId || state.navSeq !== seq) throw staleError();
-        if (!res.ok) {
-          var err = new Error(apiError(res.status, data));
-          err.status = res.status;
-          throw err;
-        }
-        if (!API_NO_CACHE[path]) {
-          apiCache[cacheKey] = { exp: Date.now() + API_CACHE_TTL_MS, data: data };
-        }
-        return data;
+        var status = err && err.status;
+        var retryable = !status || status === 502 || status === 503 ||
+          status === 504 || (status === 429 && n === 0);
+        if (!retryable || n >= 2) throw err;
+        var wait = status === 429
+          ? Math.min(Math.max(err.retryAfter || 1, 1), 5) * 1000
+          : 400 * Math.pow(2, n) + Math.random() * 250;
+        return new Promise(function (resolve) {
+          setTimeout(resolve, wait);
+        }).then(function () { return attempt(n + 1); });
       });
-    }, function () { throw new Error("Could not reach the dashboard server. Please try again."); });
+    }
+    var promise = attempt(0);
     apiInflight[key] = promise;
     promise.catch(function () {}).then(function () {
       if (apiInflight[key] === promise) delete apiInflight[key];
     });
     return promise;
   }
+  var apiPostInflight = {};
+  var lastClickedButton = null;
+  var lastClickedAt = 0;
+  if (typeof document !== "undefined") {
+    document.addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest
+        ? e.target.closest("button") : null;
+      if (btn) { lastClickedButton = btn; lastClickedAt = Date.now(); }
+    }, true);
+  }
+  function markButtonBusy() {
+    var btn = lastClickedButton;
+    if (!btn || Date.now() - lastClickedAt > 1500 ||
+        !document.contains(btn) || btn.disabled) return null;
+    btn.dataset.pnBusy = String((Number(btn.dataset.pnBusy) || 0) + 1);
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    lastClickedAt = Date.now();
+    return btn;
+  }
+  function clearButtonBusy(btn) {
+    if (!btn) return;
+    var left = (Number(btn.dataset.pnBusy) || 1) - 1;
+    if (left > 0) { btn.dataset.pnBusy = String(left); return; }
+    delete btn.dataset.pnBusy;
+    btn.disabled = false;
+    btn.removeAttribute("aria-busy");
+  }
   function apiPost(path, body) {
-    return fetch(consoleProxyUrl(path), {
+    // Duplicate prevention: an identical POST already in flight (double
+    // tap, Enter + click) shares that request instead of saving twice.
+    // POSTs are never auto-retried: they are not idempotent.
+    var dedupeKey = selectedGuildId() + "|" + path + "|" +
+      JSON.stringify(body || {});
+    if (apiPostInflight[dedupeKey]) return apiPostInflight[dedupeKey];
+    var busyBtn = markButtonBusy();
+    var promise = fetch(consoleProxyUrl(path), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body || {})
@@ -444,6 +522,14 @@
         return data;
       });
     }, function () { throw new Error("Could not reach the dashboard server. Please try again."); });
+    apiPostInflight[dedupeKey] = promise;
+    promise.catch(function () {}).then(function () {
+      if (apiPostInflight[dedupeKey] === promise) {
+        delete apiPostInflight[dedupeKey];
+      }
+      clearButtonBusy(busyBtn);
+    });
+    return promise;
   }
   function postToast(path, body, successMsg) {
     return apiPost(path, body).then(function (data) {
@@ -730,9 +816,11 @@
   }
 
   // ------------------------------------------------------- dialog & sheets
+  var dialogReturnFocus = null;
   function openDialog(title, bodyHTML, buttons) {
     var dlg = $("pnDialog");
     if (!dlg) return;
+    dialogReturnFocus = document.activeElement;
     $("pnDialogTitle").textContent = title;
     $("pnDialogBody").innerHTML = bodyHTML || "";
     var foot = $("pnDialogFoot");
@@ -759,8 +847,13 @@
   }
   function closeDialog() {
     var dlg = $("pnDialog");
+    var wasOpen = dlg && !dlg.hidden;
     if (dlg) show(dlg, false);
     document.body.style.overflow = "";
+    if (wasOpen && dialogReturnFocus &&
+        document.contains(dialogReturnFocus) &&
+        dialogReturnFocus.focus) dialogReturnFocus.focus();
+    dialogReturnFocus = null;
   }
   function confirmDialog(title, message, confirmLabel, onConfirm, danger) {
     openDialog(title, "<p>" + esc(message) + "</p>", [
