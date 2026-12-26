@@ -57,17 +57,16 @@ test("request signing: HMAC matches bot-side formula, unset = none", () => {
   delete process.env.DASHBOARD_SIGNING_SECRET;
 });
 
-test("health + flags + error-report endpoints exist and guard methods", async () => {
-  for (const f of ["api/health.js", "api/flags.js", "api/error-report.js"]) {
-    assert.match(read(f), /405/);
+test("health + flags + error-report folded into public (12-fn cap)", () => {
+  const pub = read("api/public.js");
+  assert.match(pub, /handleHealth/);
+  assert.match(pub, /botFetch\("\/api\/stats"\)/);
+  assert.match(pub, /error-report/);
+  assert.match(pub, /featureFlags\(\)/);
+  const vc = JSON.parse(read("vercel.json"));
+  const sources = vc.rewrites.map((r) => r.source);
+  for (const s of ["/api/health", "/api/flags", "/api/error-report"]) {
+    assert.ok(sources.includes(s), s + " rewrite");
   }
-  const flags = require("../api/flags");
-  let status, body;
-  const res = { setHeader() {}, status(c) { status = c; return this; },
-    json(b) { body = b; return this; }, end() {} };
-  // sendJson may use writeHead/end; tolerate either by checking source too
-  try { await flags({ method: "GET", headers: {}, url: "/api/flags" }, res); } catch (e) {}
-  assert.match(read("api/health.js"), /botFetch\("\/api\/stats"\)/);
-  assert.match(read("api/error-report.js"), /rateLimitOk/);
   assert.match(read("app10.js"), /sendBeacon/);
 });

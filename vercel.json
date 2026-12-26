@@ -1,6 +1,18 @@
 {
   "rewrites": [
     {
+      "source": "/api/health",
+      "destination": "/api/public?path=health"
+    },
+    {
+      "source": "/api/flags",
+      "destination": "/api/public?path=flags"
+    },
+    {
+      "source": "/api/error-report",
+      "destination": "/api/public?path=error-report"
+    },
+    {
       "destination": "/api/transcript?token=:token",
       "source": "/transcript/:token"
     }

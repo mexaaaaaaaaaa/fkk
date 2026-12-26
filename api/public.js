@@ -21,7 +21,54 @@ const PUBLIC_PATHS = {
 const cache = new Map();    // name -> { exp, status, data }
 const inflight = new Map(); // name -> Promise
 
+// Part 2 endpoints folded in here: the Hobby plan caps a deployment
+// at 12 serverless functions and this project is already at 12, so
+// /api/health, /api/flags and /api/error-report rewrite to
+// /api/public?path=health|flags|error-report (see vercel.json).
+async function handleHealth(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const started = Date.now();
+  let bot = { ok: false };
+  try {
+    const r = await lib.botFetch("/api/stats");
+    bot = { ok: !!(r.ok && r.data && r.data.online),
+            commands: r.data && r.data.commands,
+            guilds: r.data && r.data.guilds };
+  } catch (e) { bot = { ok: false, error: "bot api unreachable" }; }
+  return lib.sendJson(res, bot.ok ? 200 : 503,
+    { ok: bot.ok, dashboard: "ok", bot,
+      checked_in_ms: Date.now() - started, version: "20261226part3" });
+}
+async function handleErrorReport(req, res) {
+  if (!lib.guardRequestSize(req, res)) return;
+  if (!await lib.rateLimitOk(req, "error-report", 30, 60 * 1000)) {
+    return lib.tooMany(res, req);
+  }
+  const body = await lib.readJsonBody(req);
+  if (!body || typeof body !== "object") {
+    return lib.sendError(res, 400, "Invalid error report.");
+  }
+  const clean = (v, n) => String(v == null ? "" : v)
+    .replace(/[\r\n\t]/g, " ").slice(0, n);
+  const entry = { type: "client_error", error_id: lib.errorId(),
+    kind: clean(body.kind, 40) || "error",
+    message: clean(body.message, 300),
+    page: clean(body.page, 120), version: clean(body.version, 40) };
+  console.error("[client-error] " + JSON.stringify(entry));
+  return lib.sendJson(res, 202, { ok: true, error_id: entry.error_id });
+}
+
 module.exports = async (req, res) => {
+  const { origin: earlyOrigin } = lib.requestOrigin(req);
+  const earlyUrl = new URL(req.url, earlyOrigin);
+  const earlyPath = earlyUrl.searchParams.get("path") || "";
+  if (earlyPath === "error-report") {
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST");
+      return lib.sendError(res, 405, "Method not allowed.");
+    }
+    return handleErrorReport(req, res);
+  }
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return lib.sendError(res, 405, "Method not allowed.");
@@ -34,6 +81,12 @@ module.exports = async (req, res) => {
     return lib.sendError(res, 400, "Unexpected query parameters.");
   }
   const name = url.searchParams.get("path") || "";
+  if (name === "flags") {
+    res.setHeader("Cache-Control",
+      "public, s-maxage=60, stale-while-revalidate=300");
+    return lib.sendJson(res, 200, { flags: lib.featureFlags() });
+  }
+  if (name === "health") return handleHealth(req, res);
   const target = PUBLIC_PATHS[name];
   if (!target) return lib.sendError(res, 400, "Unknown public endpoint.");
 
